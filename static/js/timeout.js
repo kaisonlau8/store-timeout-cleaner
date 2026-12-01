@@ -1,5 +1,7 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const PALETTE = ['#1a1a2e', '#409eff', '#e6a23c', '#67c23a', '#f56c6c', '#909399'];
+    const theme = getComputedStyle(document.documentElement);
+    const colorToken = (name) => theme.getPropertyValue(`--color-${name}`).trim();
+    const PALETTE = ['chart-6-active', 'chart-1-active', 'chart-5', 'chart-8', 'chart-3', 'chart-9'].map(colorToken);
     let chart;
     let meta = { theaters: [], stores: [], rules: [] };
     const RULE_ID = (new URLSearchParams(location.search).get('rule_id') || '').trim();
@@ -231,10 +233,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 maintainAspectRatio: false,
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: { position: 'bottom' },
+                    legend: { position: 'bottom', labels: { color: colorToken('text-secondary') } },
                 },
                 scales: {
-                    y: { beginAtZero: true, ticks: { precision: 0 } },
+                    x: { grid: { color: colorToken('chart-track') }, ticks: { color: colorToken('text-secondary') } },
+                    y: { beginAtZero: true, grid: { color: colorToken('chart-track') }, ticks: { precision: 0, color: colorToken('text-secondary') } },
                 },
             },
         });
@@ -262,7 +265,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const rows = data.stores || [];
         if (!rows.length) {
-            tbody.innerHTML = '<tr><td colspan="' + (6 + rules.length) + '" style="text-align:center;color:#909399">当前筛选暂无数据</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="' + (6 + rules.length) + '" style="text-align:center;color:var(--color-text-secondary)">当前筛选暂无数据</td></tr>';
             return;
         }
         tbody.innerHTML = rows.map((row, idx) => {

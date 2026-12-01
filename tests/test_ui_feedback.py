@@ -38,9 +38,13 @@ class FeedbackSurfaceTests(unittest.TestCase):
             ".ant-progress",
             ".ant-message",
             ".ant-notification",
-            "#1677ff",
+            "var(--ant-primary)",
+            "var(--gradient-button-primary-default)",
         ):
             self.assertIn(token, css)
+        ds = read("ds/antd-lite.css")
+        self.assertIn("--color-blue-400: #3392ff", ds)
+        self.assertIn("--ant-primary: var(--color-accent-600)", ds)
         self.assertNotIn("antd.min.css", css)
 
     def test_feedback_script_api(self):

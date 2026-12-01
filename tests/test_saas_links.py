@@ -579,14 +579,18 @@ console.log('ok');
 
 def test_static_asset_cache_versions_are_consistent():
     expected = {
-        "stc-detail.css": "4",
-        "stc-detail.js": "6",
+        "style.css": "6",
+        "antd-feedback.css": "3",
+        "range-picker.css": "2",
+        "admin-rules.css": "5",
+        "stc-detail.css": "5",
+        "stc-detail.js": "7",
         "groups.js": "8",
         "groups-list.css": "2",
         "groups-list.js": "6",
         "group.js": "3",
         "store-page.js": "1",
-        "timeout.js": "12",
+        "timeout.js": "13",
     }
     templates = list((ROOT / "templates").glob("*.html"))
     for asset, version in expected.items():

@@ -8,12 +8,12 @@
     <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='brand/icon-16.png') }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='brand/icon-32.png') }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
-    <meta name="theme-color" content="#1677ff">
+    <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
     {% include '_range_assets.html' %}
     {% from '_range_picker.html' import picker with context %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=4">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=4">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=6">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=5">
     <style>
         .msg-cell { max-width: 420px; white-space: pre-wrap; word-break: break-word; }
         .score-note { margin: 0 0 12px; color: rgba(0,0,0,.65); font-size: 13px; }
@@ -124,7 +124,7 @@
         {% endif %}
     </div>
     <script>{{ ds_cards()|safe }}</script>
-    <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=6"></script>
+    <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=7"></script>
     <script src="{{ url_for('static', filename='js/score.js') }}?v=4"></script>
 </body>
 </html>

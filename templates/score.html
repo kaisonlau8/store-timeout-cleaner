@@ -8,17 +8,17 @@
     <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='brand/icon-16.png') }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='brand/icon-32.png') }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
-    <meta name="theme-color" content="#1677ff">
+    <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
     {% include '_range_assets.html' %}
     {% from '_range_picker.html' import picker with context %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=4">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=6">
     <style>
         .score-pill { display: inline-block; min-width: 3em; padding: 0 8px; border-radius: 4px; font-weight: 600; text-align: center; }
-        .score-100 { background: #f6ffed; color: #237804; }
-        .score-80 { background: #e6f4ff; color: #0958d9; }
-        .score-60 { background: #fff7e6; color: #d46b08; }
-        .score-0 { background: #fafafa; color: rgba(0,0,0,.45); }
+        .score-100 { background: var(--color-status-lime-background); color: var(--color-status-lime-text); }
+        .score-80 { background: var(--color-status-blue-background); color: var(--color-status-blue-text); }
+        .score-60 { background: var(--color-status-yellow-background); color: var(--color-status-yellow-text); }
+        .score-0 { background: var(--color-badge-neutral-background); color: var(--color-text-primary); }
         .score-actions { display: flex; gap: 8px; flex-wrap: wrap; }
         .score-note { margin: 0 0 12px; color: rgba(0,0,0,.65); font-size: 13px; }
         .store-table td.num, .store-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
