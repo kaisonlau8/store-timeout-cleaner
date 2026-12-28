@@ -59,9 +59,12 @@ window.stcKpiTag = function (name) {
     }
     function qs(o) { return Object.keys(o).filter(function (k) { return o[k] !== '' && o[k] != null; }).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(o[k]); }).join('&'); }
 
+    function cleanReason(reason) {
+        return String(reason || '').trim().replace(/^LLM\u590d\u6838\u5254\u9664/, '复核剔除');
+    }
     function excludeTag(reason) {
         if (reason === '重复触发(同一消息)') return '<span class="sd-tag">同一消息另有规则命中</span>';
-        return '<span class="sd-tag">不计入：' + esc(reason) + '</span>';
+        return '<span class="sd-tag">不计入：' + esc(cleanReason(reason)) + '</span>';
     }
     function groupHref(roomId, msgId, day) {
         var date = String(day || '').slice(0, 10);
@@ -70,7 +73,7 @@ window.stcKpiTag = function (name) {
     }
     function eventItem(e) {
         return '<li class="sd-item" data-room="' + esc(e.room_id) + '" data-at="' + esc(e.created_at) + '" data-min="' + esc(e.minutes || 30) + '" data-msg="' + esc(e.msg_id) + '" data-name="' + esc(e.group_name) + '">' +
-            '<div class="sd-row"><a class="sd-link sd-title" href="' + esc(groupHref(e.room_id, e.msg_id, e.created_at)) + '">' + esc(e.group_name || e.room_id) + '<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a></div>' +
+            '<div class="sd-row"><a class="sd-link sd-title" href="' + esc(groupHref(e.room_id, e.msg_id, e.created_at)) + '">' + esc(e.group_name || '未命名客户群') + '<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a></div>' +
             '<div class="sd-row"><span>' + esc(e.created_at) + '</span><span class="sd-tag warn">' + esc(e.rule_name || '超时') + '</span>' + (window.stcKpiTag ? window.stcKpiTag(e.rule_name) : '') +
             (e.minutes ? '<span>超过 ' + esc(e.minutes) + ' 分钟未回复</span>' : '') +
             (e.exclude_reason ? excludeTag(e.exclude_reason) : '') + '</div>' +
@@ -109,10 +112,10 @@ window.stcKpiTag = function (name) {
             var detailLink = '<p class="sd-sub"><a class="sd-link" href="/group/' + encodeURIComponent(roomId) + '">打开群详情<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a></p>';
             getJSON('/api/group/' + encodeURIComponent(roomId) + '/members').then(function (j) {
                 var list = j.members || [];
-                if (!list.length) { bodyEl.innerHTML = detailLink + '<div class="sd-empty">SCRM 未返回该群成员</div>'; return; }
+                if (!list.length) { bodyEl.innerHTML = detailLink + '<div class="sd-empty">暂无该群成员信息</div>'; return; }
                 var cnt = { staff: 0, customer: 0, robot: 0 };
                 list.forEach(function (m) { cnt[m.role]++; });
-                bodyEl.innerHTML = detailLink + '<p class="sd-sub">共 ' + list.length + ' 人：员工 ' + cnt.staff + ' · 客户 ' + cnt.customer + ' · 机器人 ' + cnt.robot + '（实时取自 SCRM，缓存 10 分钟）</p><ul class="sd-list">' +
+                bodyEl.innerHTML = detailLink + '<p class="sd-sub">共 ' + list.length + ' 人：员工 ' + cnt.staff + ' · 客户 ' + cnt.customer + ' · 机器人 ' + cnt.robot + '</p><ul class="sd-list">' +
                     list.map(function (m) {
                         return '<li class="sd-item"><div class="sd-row"><span class="sd-title">' + esc(m.name) + '</span><span class="sd-tag ' + esc(m.role) + '">' + esc(m.role_label) + '</span>' +
                             (m.nick && m.nick !== m.name ? '<span>群昵称 ' + esc(m.nick) + '</span>' : '') + '</div>' +
@@ -131,7 +134,7 @@ window.stcKpiTag = function (name) {
         getJSON('/api/timeout/context?' + qs({ room_id: li.dataset.room, at: li.dataset.at, minutes: li.dataset.min, msg_id: li.dataset.msg })).then(function (j) {
             box.dataset.done = '1';
             var msgs = j.messages || [];
-            if (!msgs.length) { box.innerHTML = '<div class="sd-empty">会话存档在 ' + esc((j.window || []).join(' ~ ')) + ' 内无消息</div>'; return; }
+            if (!msgs.length) { box.innerHTML = '<div class="sd-empty">该时间段（' + esc((j.window || []).join(' ~ ')) + '）内暂无聊天消息</div>'; return; }
             box.innerHTML = '<p class="sd-sub">' + esc((j.window || []).join(' ~ ')) + (j.exact ? '；橙色为触发超时的客户消息' : '；橙色为超时前最后一条客户消息（推算）') + '</p>' + msgs.map(function (m) {
                 return '<div class="sd-msg role-' + esc(m.role) + (m.trigger ? ' trigger' : '') + '"><span class="who">' + esc(m.sender) + '</span><span class="when">' + esc(m.time.slice(11)) + '</span><div class="txt">' + esc(m.text) + '</div></div>';
             }).join('');

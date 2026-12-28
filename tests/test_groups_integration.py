@@ -209,3 +209,9 @@ def test_groups_client_and_clean_script(tmp_path: Path, monkeypatch):
     tbl_text = _re.sub(r"<[^>]+>", "", m_tbl.group(0))
     assert "猛士汽车武汉光谷用户中心" in tbl_text
     assert "猛士汽车上海浦东零售中心" not in tbl_text
+
+    r_score = tc.get("/score?start=2026-12-01&end=2026-12-28&segment=direct-stores")
+    assert r_score.status_code == 200
+    score_html = r_score.get_data(as_text=True)
+    assert "分群 直营门店" in score_html
+    assert "分群 direct-stores" not in score_html

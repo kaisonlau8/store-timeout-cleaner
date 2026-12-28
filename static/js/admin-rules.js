@@ -72,14 +72,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 '<button type="button" class="ant-btn ant-btn-sm ant-btn-danger" data-delete="' + i + '"><svg class="ai" aria-hidden="true"><use href="#i-delete"/></svg>删除</button></div></td></tr>';
         }).join('') : '<tr><td colspan="8" class="cl-muted" style="text-align:center">暂无规则</td></tr>';
         const a = payload.archive || {};
-        $('archive-info').textContent = a.days ? '会话存档 ' + a.from + ' ~ ' + a.to + '（' + a.days + ' 天）' : '会话存档尚未拉取';
+        $('archive-info').textContent = a.days ? '已覆盖消息记录 ' + a.from + ' ~ ' + a.to + '（' + a.days + ' 天）' : '暂无消息记录';
         const r = payload.last_run;
         if (r) {
             $('last-run-block').hidden = false;
             const card = (t, v, h) => '<div class="card"><h4>' + esc(t) + '</h4><div class="big-number" style="font-size:28px">' + esc(v) + '</div><div class="sub-stat">' + esc(h) + '</div></div>';
             $('last-run').innerHTML = card('区间', r.days + ' 天', r.start + ' ~ ' + r.end) + card('规则命中', r.total, '含同一消息多规则') +
                 card('计入', r.valid, '有效超时消息') + card('规则过滤剔除', r.rule_excluded, '重复/话术/寒暄/@/连发') +
-                card('DeepSeek 剔除', r.llm_excluded, '复核判定无需回复') + card('完成于', (r.finished_at || '').slice(5, 16), ({ cron: '定时同步', cli: '手动回填', restore: '手动回填' })[r.label] || r.label || '');
+                card('智能复核剔除', r.llm_excluded, '复核判定无需回复') + card('完成于', (r.finished_at || '').slice(5, 16), ({ cron: '定时更新', cli: '手动计算', restore: '手动计算' })[r.label] || r.label || '');
         }
         showJob(payload.job);
     }
@@ -114,7 +114,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     clearTimeout(polling); polling = null;
                     if (job.status === 'done') {
                         const r = job.result || {};
-                        FB.notification('success', '重算完成', r.start + ' ~ ' + r.end + '：计入 ' + r.valid + '，规则剔除 ' + r.rule_excluded + '，DeepSeek 剔除 ' + r.llm_excluded);
+                        FB.notification('success', '重算完成', r.start + ' ~ ' + r.end + '：计入 ' + r.valid + '，规则剔除 ' + r.rule_excluded + '，智能复核剔除 ' + r.llm_excluded);
                     } else FB.notification('error', '重算失败', job.error || '');
                     load();
                     return;

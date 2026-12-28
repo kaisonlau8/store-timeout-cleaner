@@ -24,7 +24,7 @@ TIER_TOP = "前20%"
 TIER_MID = "20-50%"
 TIER_REST = "后50%"
 TIER_ZERO = "未接入机器人"
-TIER_AVG = "SCRM无店名/平均分"
+TIER_AVG = "无群档案/平均分"
 
 
 @dataclass
@@ -107,7 +107,7 @@ def _prepare(row: StoreInput, by_name: dict[str, StoreInput]) -> dict:
         remark = "有客户群但未接入机器人"
     elif not row.in_scrm:
         kind = "avg"
-        remark = "SCRM 未找到该店，得分取已排名门店的平均分"
+        remark = "未找到该店客户群档案，得分取已排名门店的平均分"
     elif robots <= 0:
         kind = "zero"
         remark = "有客户群但未接入机器人"

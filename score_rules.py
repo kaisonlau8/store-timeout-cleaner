@@ -100,6 +100,14 @@ def format_llm_reason(detail: str) -> str:
     return f"{REASON_LLM}: {text}"
 
 
+def display_reason(reason: str | None) -> str:
+    """面向业务页面展示的剔除原因：去除内部模型/管线前缀。"""
+    text = str(reason or "").strip()
+    if text.startswith(REASON_LLM):
+        return "复核剔除" + text[len(REASON_LLM) :]
+    return text
+
+
 def _mark_llm(rows: list[dict[str, Any]]) -> None:
     for row in rows:
         if row["reason"]:

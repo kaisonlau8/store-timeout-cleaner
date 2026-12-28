@@ -13,6 +13,7 @@ from list_filters import row_visible
 from score_export import stores_to_csv, stores_to_xlsx
 from score_llm import llm_configured, maybe_autostart_review, review_status, start_review_job
 from score_query import build_report, parse_range, store_detail
+from score_rules import display_reason
 from date_ranges import install_date_ranges
 from ds.linebreak import nobreak_tail
 
@@ -35,7 +36,9 @@ def _view_report(
     theaters = sorted({(row.get("theater") or "").strip() for row in stores if (row.get("theater") or "").strip()})
     if theater and theater not in theaters:
         theaters = sorted(set(theaters) | {theater})
-    segments = [s for s in groups_client.list_segments() if s.get("slug") != "all-active"]
+    all_segments = groups_client.list_segments()
+    segments = [s for s in all_segments if s.get("slug") != "all-active"]
+    segment_name = next((str(s.get("name") or "") for s in all_segments if s.get("slug") == segment), "")
     segment_stores = groups_client.segment_store_names(segment) if segment else None
     shown = [
         row
@@ -52,6 +55,7 @@ def _view_report(
     view["theaters"] = theaters
     view["theater"] = theater
     view["segment"] = segment
+    view["segment_name"] = segment_name
     view["segments"] = segments
     view["q"] = query
     view["filtered"] = bool(theater or query or segment)
@@ -83,6 +87,7 @@ def _with_auto_review(root: str, start, end, build):
 def register_score(app: Flask, root: str) -> None:
     install_date_ranges(app)
     app.jinja_env.filters.setdefault("nobreak_tail", nobreak_tail)
+    app.jinja_env.filters.setdefault("display_reason", display_reason)
     app.jinja_env.globals.setdefault("theater_href", theater_href)
     @app.route("/score")
     def score_page():
@@ -156,7 +161,7 @@ def register_score(app: Flask, root: str) -> None:
     def score_llm_review():
         start, end = parse_range(request.args.get("start"), request.args.get("end"))
         if not llm_configured(root):
-            return jsonify({"status": "off", "error": "未配置 DEEPSEEK_API_KEY"}), 400
+            return jsonify({"status": "off", "error": "暂未启用智能复核服务"}), 400
         force = request.args.get("force") == "1" or request.form.get("force") == "1"
         status = start_review_job(root, start, end, force=force)
         return jsonify(status), 202

@@ -93,7 +93,7 @@ def execute_review(
 ) -> dict[str, Any]:
     secret = key if key is not None else api_key(root)
     if not secret:
-        _write_job(root, start, end, status="off", total=0, done=0, failed=0, note="未配置密钥")
+        _write_job(root, start, end, status="off", total=0, done=0, failed=0, note="复核未启用")
         return {"reviewed": 0, "cached": 0, "failed": 0, "status": "off"}
 
     from score_query import load_rule_events
@@ -108,7 +108,7 @@ def execute_review(
     todo = pending if force else [text for text in pending if text not in cached]
     _write_job(root, start, end, status="running", total=len(todo), done=0, failed=0, note="")
     if not todo:
-        _write_job(root, start, end, status="done", total=0, done=0, failed=0, note="缓存已覆盖")
+        _write_job(root, start, end, status="done", total=0, done=0, failed=0, note="复核已完成")
         return {"reviewed": 0, "cached": len(cached), "failed": 0, "status": "done"}
 
     done = {"n": 0}
@@ -142,7 +142,7 @@ def execute_review(
     )
     # on_batch already counts empty results; batch_failed is the same number.
     failed_n = failed["n"] or batch_failed
-    note = "有批次失败，未返回的消息仍计入" if failed_n else "完成"
+    note = "部分消息复核未返回，暂按规则计入" if failed_n else "完成"
     _write_job(root, start, end, status="done", total=len(todo), done=len(todo), failed=failed_n, note=note)
     return {"reviewed": len(verdicts), "cached": len(cached), "failed": failed_n, "status": "done"}
 
@@ -209,7 +209,7 @@ def maybe_autostart_review(
 ) -> dict[str, Any]:
     """后台增量复核。没配密钥时直接返回，不抛错。"""
     if not api_key(root):
-        return {"status": "off", "total": 0, "done": 0, "failed": 0, "note": "未配置密钥", "updated_at": ""}
+        return {"status": "off", "total": 0, "done": 0, "failed": 0, "note": "复核未启用", "updated_at": ""}
     if source == "page" and pending is not None and cached is not None and cached >= pending:
         return review_status(root, start, end)
     status = review_status(root, start, end)

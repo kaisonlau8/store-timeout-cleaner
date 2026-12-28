@@ -34,7 +34,7 @@
         if (!data || stopped) return;
         errors = 0;
         if (data.status === "running") {
-          box.textContent = "LLM复核已自动计入。正在补齐 " + (data.done || 0) + "/" + (data.total || 0);
+          box.textContent = "复核进行中（" + (data.done || 0) + "/" + (data.total || 0) + "）";
           later(1500);
           return;
         }

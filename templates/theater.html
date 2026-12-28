@@ -145,19 +145,17 @@
                 <thead>
                     <tr>
                         <th data-card-title>群名</th>
-                        <th>群 ID</th>
                         <th>机器人</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for row in unassigned %}
                     <tr>
-                        <td data-card-title>{% if row.room_id %}<a class="store-link" href="/group/{{ row.room_id|urlencode }}?start={{ start|urlencode }}&amp;end={{ end|urlencode }}">{{ row.group_name or '（未命名）' }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}{{ row.group_name or '（未命名）' }}{% endif %}</td>
-                        <td>{{ row.room_id or '暂无' }}</td>
+                        <td data-card-title>{% if row.room_id %}<a class="store-link" href="/group/{{ row.room_id|urlencode }}?start={{ start|urlencode }}&amp;end={{ end|urlencode }}">{{ row.group_name or '未命名客户群' }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}{{ row.group_name or '未命名客户群' }}{% endif %}</td>
                         <td>{% if row.in_robot %}<span class="ant-tag ant-tag-success">已拉机器人</span>{% else %}<span class="ant-tag">未拉</span>{% endif %}</td>
                     </tr>
                     {% else %}
-                    <tr><td colspan="3" class="cl-muted">该售后区域没有未归店群</td></tr>
+                    <tr><td colspan="2" class="cl-muted">该售后区域没有未归店群</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

@@ -37,6 +37,7 @@ import groups_client
 from scrm_client import ScrmError
 from scrm_sync import sync_from_scrm
 from score_query import build_theater_report
+from score_rules import display_reason
 from score_web import register_score
 import timeout_algo
 from timeout_query import query_chart, query_meta
@@ -53,6 +54,7 @@ from ds.linebreak import ds_wbr_filename, nobreak_tail  # noqa: E402
 
 app.jinja_env.filters["nobreak_tail"] = nobreak_tail
 app.jinja_env.filters["ds_wbr_filename"] = ds_wbr_filename
+app.jinja_env.filters["display_reason"] = display_reason
 
 # --- 设计系统（antd-lite.css / sprite.svg，由 design-system/sync.sh 同步到 ds/）---
 _DS_DIR = os.path.join(ROOT, "ds")
@@ -582,7 +584,7 @@ def timeout_page():
         start=g.date_range[0].isoformat(),
         end=g.date_range[1].isoformat(),
         rule_id=rule_id,
-        rule_name=rule_name or rule_id,
+        rule_name=rule_name or ("已选规则" if rule_id else ""),
         clear_rule_href=clear_href,
     )
 
@@ -598,7 +600,7 @@ def export_csv():
     dataset = request.args.get("dataset", "all")
     data = load_data()
     if not data:
-        return jsonify({"error": "暂无数据，请先从 SCRM 同步"}), 400
+        return jsonify({"error": "暂无数据，请等待定时同步完成"}), 400
 
     store_stats = data["stats"].get(scope, {}).get(dataset, {}).get("store_stats", {})
     allowed = _export_allowed(data)
@@ -631,7 +633,7 @@ def export_csv():
 def export_all_csv():
     data = load_data()
     if not data:
-        return jsonify({"error": "暂无数据，请先从 SCRM 同步"}), 400
+        return jsonify({"error": "暂无数据，请等待定时同步完成"}), 400
 
     all_stats = data["stats"]["national"]["all"]["store_stats"]
     filter_stats = data["stats"]["national"]["filter"]["store_stats"]
@@ -825,7 +827,7 @@ def group_members_api(room_id):
         return jsonify({"members": stc_live.group_members(ROOT, room_id)})
     except Exception:
         logging.exception("拉取群成员失败")
-        return jsonify({"error": "SCRM 群成员接口暂不可用，请稍后重试"}), 502
+        return jsonify({"error": "群成员暂时无法加载，请稍后重试"}), 502
 
 
 @app.route("/api/timeout/context")
@@ -843,13 +845,13 @@ def timeout_context_api():
         return jsonify(stc_live.chat_context(ROOT, room_id, at, min(max(minutes, 1), 240), msg_id=msg_id))
     except Exception:
         logging.exception("拉取会话上下文失败")
-        return jsonify({"error": "SCRM 会话存档接口暂不可用，请稍后重试"}), 502
+        return jsonify({"error": "聊天记录暂时无法加载，请稍后重试"}), 502
 
 
 @app.route("/api/timeout/import", methods=["POST"])
 @app.route("/api/timeout/import-scan", methods=["POST"])
 def timeout_import_gone():
-    return jsonify({"error": "Excel 导入已停用：超时改由会话存档自动计算"}), 410
+    return jsonify({"error": "该导入方式已停用，超时数据现由系统自动统计"}), 410
 
 
 @app.route("/admin/rules")
@@ -988,7 +990,7 @@ def _keyword_payload():
     only_robot = (request.args.get("only_robot") or "0").strip().lower() in ("1", "true", "yes", "on")
     db_path = _db_path()
     if not os.path.isfile(db_path):
-        return None, (jsonify({"error": "暂无群数据（找不到 timeout.db），请先从 SCRM 同步"}), 400)
+        return None, (jsonify({"error": "暂无客户群数据，请等待系统同步完成"}), 400)
     conn = open_ro(db_path)
     try:
         payload = query_keyword_groups(

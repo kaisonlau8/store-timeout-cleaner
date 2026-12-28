@@ -105,7 +105,7 @@
             {% if request.args.get('back_q') %}<input type="hidden" name="back_q" value="{{ request.args.get('back_q') }}">{% endif %}
             <div class="selector-group store-search">
                 <label for="store-q">搜索群与超时记录</label>
-                <input type="search" id="store-q" name="q" value="{{ q }}" placeholder="群名、群 ID；超时支持消息内容、规则名、剔除原因">
+                <input type="search" id="store-q" name="q" value="{{ q }}" placeholder="群名、消息内容、规则名或剔除原因">
             </div>
             {{ picker(filters.group_from, filters.group_to, 'group_from', 'group_to', 'group_from', 'group_to', '群创建日期', true) }}
             {{ picker(filters.date_from, filters.date_to, 'date_from', 'date_to', 'date_from', 'date_to', '超时日期范围') }}
@@ -181,7 +181,7 @@
                     <thead><tr><th data-card-title>群名</th><th>客户发言时间</th><th>消息</th><th>规则名称</th><th>剔除原因</th><th>操作</th></tr></thead>
                     <tbody>
                         {% for row in detail.excluded %}
-                        <tr data-msg="{{ row.msg_id }}"><td data-card-title>{% if row.room_id %}<a class="sd-link" href="/group/{{ row.room_id|urlencode }}?start={{ filters.date_from|urlencode }}&amp;end={{ filters.date_to|urlencode }}&amp;event={{ row.msg_id|urlencode }}">{{ row.group_name or '（未知群）' }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}{{ row.group_name or '（未知群）' }}{% endif %}</td><td>{{ row.created_at }}</td><td class="cell-msg">{{ (row.content or '')[:80] }}</td><td>{{ row.rule_name or '（未知规则）' }}{{ row.rule_name|kpi_tag }}</td><td><span class="ant-tag">{{ row.exclude_reason }}</span></td><td>{% if row.room_id %}<button type="button" class="sd-btn" data-sd-events="{{ {'store': detail.store, 'room_id': row.room_id, 'msg_id': row.msg_id, 'rule_id': row.rule_id, 'start': row.created_at[:10], 'end': row.created_at[:10], 'status': 'excluded'}|tojson|forceescape }}" data-sd-title="{{ row.group_name or '超时明细' }} · {{ row.created_at[:10] }}">上下文 / 成员</button>{% endif %}</td></tr>
+                        <tr data-msg="{{ row.msg_id }}"><td data-card-title>{% if row.room_id %}<a class="sd-link" href="/group/{{ row.room_id|urlencode }}?start={{ filters.date_from|urlencode }}&amp;end={{ filters.date_to|urlencode }}&amp;event={{ row.msg_id|urlencode }}">{{ row.group_name or '（未知群）' }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}{{ row.group_name or '（未知群）' }}{% endif %}</td><td>{{ row.created_at }}</td><td class="cell-msg">{{ (row.content or '')[:80] }}</td><td>{{ row.rule_name or '（未知规则）' }}{{ row.rule_name|kpi_tag }}</td><td><span class="ant-tag">{{ row.exclude_reason|display_reason }}</span></td><td>{% if row.room_id %}<button type="button" class="sd-btn" data-sd-events="{{ {'store': detail.store, 'room_id': row.room_id, 'msg_id': row.msg_id, 'rule_id': row.rule_id, 'start': row.created_at[:10], 'end': row.created_at[:10], 'status': 'excluded'}|tojson|forceescape }}" data-sd-title="{{ row.group_name or '超时明细' }} · {{ row.created_at[:10] }}">上下文 / 成员</button>{% endif %}</td></tr>
                         {% else %}
                         <tr><td colspan="6" class="cl-muted">当前条件下没有被剔除的消息</td></tr>
                         {% endfor %}
@@ -199,7 +199,7 @@
       if (f && window.matchMedia('(max-width: 860px)').matches) f.removeAttribute('open');
     })();
     </script>
-    <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=7"></script>
+    <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=8"></script>
     <script>{{ ds_cards()|safe }}</script>
     <script src="{{ url_for('static', filename='js/store-page.js') }}?v=1"></script>
 </body>

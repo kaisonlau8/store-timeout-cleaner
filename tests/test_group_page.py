@@ -271,6 +271,9 @@ def test_group_page_renders_counts_links_and_empty_state(group_client):
     for title in ("计入 KPI 的超时", "仅展示（不计 KPI）", "已剔除", "群成员"):
         assert f'data-ds-title="{title}"' in html
     assert "计入 KPI 超时" in html and "仅展示（不计 KPI）" in html and "已剔除" in html
+    assert "不计考核消息" in html
+    assert "群 ID：" not in html
+    assert "LLM" not in html
     assert "最近一次超时" in html and "2026-08-01 12:30:00" in html
     assert "区间内" in html and "本群当前区间" not in html
     assert "创建时间 2026-05-01 00:00" in html
@@ -299,6 +302,29 @@ def test_group_page_renders_counts_links_and_empty_state(group_client):
     empty_html = empty.get_data(as_text=True)
     assert "当前区间没有计入 KPI 的超时" in empty_html
     assert "最近一次超时" in empty_html and ">—<" in empty_html
+
+
+def test_group_page_hides_raw_room_id_for_unnamed_group_and_cleans_review_reason(group_client):
+    client, _, root = group_client
+    conn = connect(str(Path(root) / "timeout.db"))
+    try:
+        conn.execute("UPDATE chat_store SET group_name = '' WHERE room_id = ?", (ROOM_EMPTY,))
+        conn.execute(
+            "INSERT INTO timeout_event(msg_id, rule_id, rule_name, room_id, store, theater, created_at, "
+            "room_name, content, exclude_reason) VALUES ('nonkpi-llm', ?, ?, ?, ?, '华东战区', "
+            "'2026-08-01 13:00:00', '', '收到谢谢', 'LLM复核剔除: 闲聊')",
+            (NON_KPI_RULE, NON_KPI_NAME, ROOM_EMPTY, STORE),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    html = client.get(f"/group/{ROOM_EMPTY}?start=2026-08-01&end=2026-08-01").get_data(as_text=True)
+    assert "<h1>未命名客户群</h1>" in html
+    assert f"<h1>{ROOM_EMPTY}</h1>" not in html
+    assert "群 ID：" not in html
+    assert "复核剔除: 闲聊" in html
+    assert "LLM复核" not in html
 
 
 def test_group_page_formats_create_time_and_keeps_unparseable_value(group_client):
@@ -526,7 +552,8 @@ async function settle() { for (let i = 0; i < 20; i += 1) await Promise.resolve(
   const cell = parent.inserted.children[0];
   assert.equal(cell.tagName, 'TD');
   assert.equal(cell.colSpan, 4);
-  assert(cell.innerHTML.includes('来源：本地存档'));
+  assert(cell.innerHTML.includes('来源：历史记录'));
+  assert(!cell.innerHTML.includes('SCRM'));
   assert(cell.innerHTML.includes('trigger'));
   assert(cell.innerHTML.includes('电池有吗 弄两颗'));
 
@@ -542,14 +569,15 @@ async function settle() { for (let i = 0; i < 20; i += 1) await Promise.resolve(
   assert.equal(memberBox.dataset.dsCount, '2');
   assert.equal(memberCount.textContent, '(2)');
   assert(memberBody.innerHTML.includes('姓名'));
+  assert(!memberBody.innerHTML.includes('SCRM'));
 
-  fetchImpl = async () => ({ok: false, status: 502, json: async () => ({error: 'SCRM 群成员接口暂不可用，请稍后重试'})});
+  fetchImpl = async () => ({ok: false, status: 502, json: async () => ({error: '群成员暂时无法加载，请稍后重试'})});
   memberBox.setAttribute('data-members-loaded', '0');
   window.StcGroup.members();
   await settle();
   assert.equal(memberBox.dataset.dsCount, '—');
   assert.equal(memberCount.textContent, '(—)');
-  assert(memberBody.innerHTML.includes('SCRM 群成员接口暂不可用，请稍后重试'));
+  assert(memberBody.innerHTML.includes('群成员暂时无法加载，请稍后重试'));
   console.log('ok');
 })().catch((error) => { console.error(error); process.exit(1); });
 """

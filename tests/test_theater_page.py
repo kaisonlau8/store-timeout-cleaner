@@ -169,10 +169,12 @@ def test_theater_page_summary_stores_and_unassigned_groups(theater_env):
         assert qs["theater"] == [THEATER]
         assert qs["name"]
 
-    # 未归店群：折叠明细 + 群名链接
+    # 未归店群：折叠明细 + 群名链接（不暴露原始群 ID 列）
     unassigned_at = html.index('data-ds-title="未归店群"')
     unassigned = html[unassigned_at : unassigned_at + 2000]
     assert "未归店群" in unassigned
+    assert "<th>群 ID</th>" not in unassigned
+    assert "<td>room004</td>" not in unassigned
     group_links = _links(unassigned, "/group/room004")
     assert group_links
     assert "start=" + START in group_links[0] and "end=" + END in group_links[0]

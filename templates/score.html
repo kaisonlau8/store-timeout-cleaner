@@ -81,11 +81,11 @@
 
         <div class="score-notes">
         {% if not report.llm_available %}
-        <p class="score-note" id="llm-status" data-auto="0">LLM复核关闭</p>
+        <p class="score-note" id="llm-status" data-auto="0">复核未启用</p>
         {% elif report.llm_cached < report.llm_pending %}
-        <p class="score-note ds-text-pretty" id="llm-status" data-auto="{{ '1' if report.llm_job.status == 'running' else '0' }}" data-start="{{ report.start }}" data-end="{{ report.end }}" data-state="{{ report.llm_job.status }}" data-since="{{ report.llm_job.updated_at }}">LLM复核已自动计入。{% if report.llm_job.status == 'running' %}未缓存消息由后台补齐，完成后自动更新得分。{% else %}本次复核已结束，未缓存消息仍按规则计入，后续由同步补齐。{% endif %}</p>
+        <p class="score-note ds-text-pretty" id="llm-status" data-auto="{{ '1' if report.llm_job.status == 'running' else '0' }}" data-start="{{ report.start }}" data-end="{{ report.end }}" data-state="{{ report.llm_job.status }}" data-since="{{ report.llm_job.updated_at }}">{% if report.llm_job.status == 'running' %}复核进行中，完成后将自动更新得分。{% else %}复核结果已计入{% endif %}</p>
         {% else %}
-        <p class="score-note" id="llm-status" data-auto="0" data-start="{{ report.start }}" data-end="{{ report.end }}">LLM复核已自动计入</p>
+        <p class="score-note" id="llm-status" data-auto="0" data-start="{{ report.start }}" data-end="{{ report.end }}">复核结果已计入</p>
         {% endif %}
 
         <p class="score-note ds-text-pretty">
@@ -95,10 +95,7 @@
             <span class="ds-nowrap">参与排名 {{ report.ranked }} 家。</span><span class="ds-nowrap">未归店超时 {{ report.unmatched }} 条。</span>
         </p>
         {% if report.filtered %}
-        <p class="score-note ds-text-pretty">当前筛选 {{ report.matched }} 家（售后区域 {{ report.theater or '全部' }}{% if report.segment %}，分群 {{ report.segment }}{% endif %}{% if report.q %}，门店「{{ report.q }}」{% endif %}）。分档仍按全部参与排名门店计算。</p>
-        {% endif %}
-        {% if report.missing_message %}
-        <p class="score-note ds-text-pretty">有 {{ report.missing_message }} 条超时对不上消息正文，话术、寒暄和仅 @ 规则已跳过，仍会做重复触发和 30 分钟合并。</p>
+        <p class="score-note ds-text-pretty">当前筛选 {{ report.matched }} 家（售后区域 {{ report.theater or '全部' }}{% if report.segment %}，分群 {{ report.segment_name or report.segment }}{% endif %}{% if report.q %}，门店「{{ report.q }}」{% endif %}）。分档仍按全部参与排名门店计算。</p>
         {% endif %}
         </div>
 
@@ -114,7 +111,7 @@
                             <th class="num">机器人群数</th>
                             <th class="num">原始超时</th>
                             <th class="num">有效超时</th>
-                            <th class="num">LLM剔除</th>
+                            <th class="num">复核剔除</th>
                             <th class="num">超时率</th>
                             <th>分档</th>
                             <th class="num">得分</th>
@@ -146,6 +143,6 @@
     </div>
     {% include '_footer.html' %}
     <script>{{ ds_cards()|safe }}</script>
-    <script src="{{ url_for('static', filename='js/score.js') }}?v=4"></script>
+    <script src="{{ url_for('static', filename='js/score.js') }}?v=5"></script>
 </body>
 </html>

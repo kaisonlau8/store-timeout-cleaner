@@ -13,7 +13,7 @@ COLUMNS = (
     ("robot_group_count", "机器人群数"),
     ("raw", "原始超时"),
     ("valid", "有效超时"),
-    ("llm_excluded", "LLM剔除"),
+    ("llm_excluded", "复核剔除"),
     ("rate", "超时率"),
     ("rank", "排名"),
     ("tier", "分档"),

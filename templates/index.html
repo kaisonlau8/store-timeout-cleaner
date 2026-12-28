@@ -46,15 +46,15 @@
                 <div class="card">
                     <h4>全量客户群</h4>
                     <div class="stat-row">
-                        <span class="label">总行数</span>
+                        <span class="label">群总数</span>
                         <span class="value">{{ data.summary.all_total }}</span>
                     </div>
                     <div class="stat-row">
-                        <span class="label">有效数据</span>
+                        <span class="label">已归店群</span>
                         <span class="value">{{ data.summary.all_valid }}</span>
                     </div>
                     <div class="stat-row">
-                        <span class="label">无效/空数据</span>
+                        <span class="label">未归店群</span>
                         <span class="value">{{ data.summary.all_invalid }}</span>
                     </div>
                 </div>
@@ -71,15 +71,15 @@
                     </div>
                     {% endif %}
                     <div class="stat-row">
-                        <span class="label">总行数</span>
+                        <span class="label">群总数</span>
                         <span class="value">{{ data.summary.filter_total }}</span>
                     </div>
                     <div class="stat-row">
-                        <span class="label">有效数据</span>
+                        <span class="label">已归店群</span>
                         <span class="value">{{ data.summary.filter_valid }}</span>
                     </div>
                     <div class="stat-row">
-                        <span class="label">无效/空数据</span>
+                        <span class="label">未归店群</span>
                         <span class="value">{{ data.summary.filter_invalid }}</span>
                     </div>
                 </div>
@@ -117,7 +117,7 @@
                 </div>
                 <button class="filter-btn" type="submit">查询</button>
             </form>
-            <p class="chart-hint">售后区域、门店分群与门店可同时筛选，标准门店同步自「门店与用户分群」。点击门店名称查看尚未拉入机器人的群名。</p>
+            <p class="chart-hint">售后区域、门店分群与门店可同时筛选；点击门店名称可查看未拉入机器人的客户群。</p>
 
             {% macro coverage_table(rows, marker) %}
             <div class="store-table-wrapper">

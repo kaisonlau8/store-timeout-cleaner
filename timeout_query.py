@@ -695,7 +695,7 @@ def query_chart(
         excluded_row = conn.execute(
             f"""
             SELECT COUNT(*) AS n,
-                   SUM(CASE WHEN exclude_reason LIKE 'LLM%' THEN 1 ELSE 0 END) AS llm
+                   SUM(CASE WHEN exclude_reason LIKE 'LLM%' OR exclude_reason LIKE '复核剔除%' THEN 1 ELSE 0 END) AS llm
             FROM timeout_event
             WHERE {base_where} AND ifnull(exclude_reason, '') NOT IN ('', '重复触发(同一消息)')
             """,

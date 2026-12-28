@@ -110,7 +110,7 @@
         }
         tbody.innerHTML = rows.map(function (row) {
             var roomId = row.room_id || '';
-            var groupName = row.group_name || roomId || '（未命名群）';
+            var groupName = row.group_name || '未命名客户群';
             var groupCell = '<a data-ds-link="off" href="/group/' + encodeURIComponent(roomId) + '">' + noBreakTail(groupName) + '</a>';
             var storeCell = row.store
                 ? '<a data-ds-link="off" href="/store/' + encodeURIComponent(row.store) + '">' + noBreakTail(row.store) + '</a>'
@@ -168,7 +168,7 @@
             all.textContent = '全部售后区域';
             theaterSelect.appendChild(all);
             var names = (theaters || []).slice();
-            // 保留 URL 中的筛选，即使当前数据已不包含该战区。
+            // 保留 URL 中的筛选，即使当前数据已不包含该售后区域。
             if (state.theater && names.indexOf(state.theater) < 0) names.push(state.theater);
             names.forEach(function (name) {
                 var option = document.createElement('option');

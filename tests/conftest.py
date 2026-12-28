@@ -1,9 +1,17 @@
 """测试不允许真实出站；具体客户端测试可以在用例内替换为 mock。"""
 
+from pathlib import Path
 import socket
+import sys
 import urllib.request
 
 import pytest
+
+_ROOT = Path(__file__).resolve().parent.parent
+for _candidate in (_ROOT.parent / "m-hero-auth", _ROOT.parent.parent / "m-hero-1" / "m-hero-auth"):
+    if _candidate.is_dir() and str(_candidate) not in sys.path:
+        sys.path.insert(0, str(_candidate))
+        break
 
 
 @pytest.fixture(autouse=True)

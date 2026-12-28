@@ -506,8 +506,9 @@ def test_scrm_api_errors_do_not_leak_exception_class(link_client, monkeypatch):
     response = link_client.get("/api/group/room123/members")
     assert response.status_code == 502
     members_error = response.get_json()["error"]
-    assert members_error == "SCRM 群成员接口暂不可用，请稍后重试"
+    assert members_error == "群成员暂时无法加载，请稍后重试"
     assert "RuntimeError" not in members_error
+    assert "SCRM" not in members_error
 
     monkeypatch.setattr(app_module.stc_live, "chat_context", boom)
     response = link_client.get(
@@ -516,8 +517,9 @@ def test_scrm_api_errors_do_not_leak_exception_class(link_client, monkeypatch):
     )
     assert response.status_code == 502
     context_error = response.get_json()["error"]
-    assert context_error == "SCRM 会话存档接口暂不可用，请稍后重试"
+    assert context_error == "聊天记录暂时无法加载，请稍后重试"
     assert "RuntimeError" not in context_error
+    assert "SCRM" not in context_error
 
 
 def test_score_detail_source_column_and_sd_btn_are_nowrap():
@@ -572,6 +574,12 @@ assert(!duplicate.includes('不计入：'));
 assert(!duplicate.includes('重复触发'));
 const other = window.__eventItem(Object.assign({}, base, {exclude_reason: '寒暄/结束语/纯表情'}));
 assert(other.includes('<span class="sd-tag">不计入：寒暄/结束语/纯表情</span>'));
+const reviewed = window.__eventItem(Object.assign({}, base, {exclude_reason: 'LLM复核剔除: 闲聊'}));
+assert(reviewed.includes('<span class="sd-tag">不计入：复核剔除: 闲聊</span>'));
+assert(!reviewed.includes('LLM'));
+const unnamed = window.__eventItem(Object.assign({}, base, {group_name: ''}));
+assert(unnamed.includes('未命名客户群'));
+assert(!unnamed.includes('>r1<'));
 console.log('ok');
 """.replace("SOURCE", json.dumps(str(ROOT / "static/js/stc-detail.js")))
     assert _run_node(script) == "ok"
@@ -579,18 +587,20 @@ console.log('ok');
 
 def test_static_asset_cache_versions_are_consistent():
     expected = {
-        "style.css": "7",
+        "style.css": "9",
         "antd-feedback.css": "3",
-        "range-picker.css": "2",
-        "admin-rules.css": "6",
-        "stc-detail.css": "5",
-        "stc-detail.js": "7",
-        "groups.js": "9",
+        "range-picker.css": "3",
+        "admin-rules.css": "7",
+        "stc-detail.css": "6",
+        "stc-detail.js": "8",
+        "groups.js": "10",
         "groups-list.css": "2",
-        "groups-list.js": "7",
-        "group.js": "3",
+        "groups-list.js": "8",
+        "group.js": "4",
         "store-page.js": "1",
-        "timeout.js": "15",
+        "timeout.js": "16",
+        "score.js": "5",
+        "admin-rules.js": "10",
     }
     templates = list((ROOT / "templates").glob("*.html"))
     for asset, version in expected.items():

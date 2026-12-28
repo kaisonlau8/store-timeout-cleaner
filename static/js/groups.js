@@ -147,7 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         tbody.innerHTML = rows.map((row) => {
-            const name = noBreakTail(row.group_name);
+            const name = noBreakTail(row.group_name || '未命名客户群');
             const group = row.room_id
                 ? '<a class="sd-link" href="/group/' + encodeURIComponent(row.room_id) + '">' + name + '<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>'
                 : name;

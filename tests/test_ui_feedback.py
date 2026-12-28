@@ -64,6 +64,33 @@ class FeedbackSurfaceTests(unittest.TestCase):
         names = [p.name for p in (ROOT / "templates").glob("*.html")]
         self.assertFalse([n for n in names if "login" in n])
 
+    def test_templates_and_frontend_js_have_no_internal_engineering_copy(self):
+        forbidden = (
+            "LLM复核",
+            "LLM 复核",
+            "LLM剔除",
+            "DeepSeek",
+            "SCRM",
+            "群 ID：",
+            "<th>群 ID</th>",
+            "对不上消息正文",
+            "未缓存消息",
+            "timeout.db",
+            "DEEPSEEK_API_KEY",
+            "▼",
+            "▾",
+        )
+        for path in sorted((ROOT / "templates").glob("*.html")):
+            text = path.read_text(encoding="utf-8")
+            for token in forbidden:
+                self.assertNotIn(token, text, f"{path.name} leaked {token!r}")
+        for path in sorted((ROOT / "static" / "js").glob("*.js")):
+            if path.name == "chart.umd.min.js":
+                continue
+            text = path.read_text(encoding="utf-8")
+            for token in ("DeepSeek", "SCRM", "未缓存", "LLM复核已自动", "▼", "▾"):
+                self.assertNotIn(token, text, f"{path.name} leaked {token!r}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -200,7 +200,7 @@ def store_detail(
         item = {
             "created_at": ev.get("created_at") or "",
             "room_id": ev.get("room_id") or "",
-            "room_name": ev.get("room") or "",
+            "room_name": ev.get("room_name") or "未命名客户群",
             "msg_id": ev.get("msg_id") or "",
             "rule_id": ev.get("rule_id") or "",
             "rule_name": ev.get("rule_name") or "",
@@ -247,7 +247,7 @@ def _score_from_events(
         bucket = counts.setdefault(name, {"raw": 0, "valid": 0, "llm_excluded": 0})
         bucket["raw"] += 1
         reason = ev.get("reason") or ""
-        if reason.startswith("LLM复核剔除"):
+        if reason.startswith(("LLM复核剔除", "复核剔除")):
             bucket["llm_excluded"] += 1
         elif not reason:
             bucket["valid"] += 1
@@ -389,6 +389,7 @@ def _classified_events(
                 "rule_name": row["rule_name"] or "",
                 "room_id": row["room_id"] or "",
                 "room": (row["room_name"] or row["room_id"] or ""),
+                "room_name": (row["room_name"] or "").strip(),
                 "store": (row["store"] or "").strip(),
                 "theater": row["theater"] or "",
                 "t": row["created_at"],

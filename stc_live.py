@@ -192,7 +192,7 @@ def query_events(conn: sqlite3.Connection, *, theater: str = "", q: str = "", st
     rows = conn.execute(
         "SELECT e.msg_id, e.rule_id, e.rule_name, e.room_id, e.store, e.theater, e.created_at, "
         "ifnull(e.content, '') AS content, ifnull(e.exclude_reason, '') AS exclude_reason, "
-        "COALESCE(NULLIF(e.room_name,''), NULLIF(c.group_name,''), e.room_id) AS group_name, "
+        "COALESCE(NULLIF(e.room_name,''), NULLIF(c.group_name,''), '') AS group_name, "
         "COALESCE(r.chat_time_out, 0) AS minutes "
         "FROM timeout_event e LEFT JOIN chat_store c ON c.room_id = e.room_id "
         "LEFT JOIN timeout_rule r ON r.rule_id = e.rule_id "

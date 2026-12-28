@@ -421,7 +421,7 @@
                 cardHtml('规则触发次数', totals.triggers || 0, '各规则合计，一条消息可计多次', {}) +
                 cardHtml('触发群数', totals.rooms || 0, '有超时计入的客户群') +
                 cardHtml('涉及门店', totals.stores || 0, '当前筛选范围内') +
-                cardHtml('已剔除', totals.excluded || 0, '规则过滤 + DeepSeek 复核（' + nowrap('其中 DeepSeek ' + (totals.llm_excluded || 0)) + '）', { status: 'excluded' }, '', true);
+                cardHtml('已剔除', totals.excluded || 0, '规则过滤 + 智能复核（' + nowrap('其中复核剔除 ' + (totals.llm_excluded || 0)) + '）', { status: 'excluded' }, '', true);
 
             const ruleCards = document.getElementById('rule-cards');
             const rules = totals.rules || [];
@@ -438,7 +438,7 @@
                 parts.push(nowrap('群 ' + (rule.rooms || 0)));
                 parts.push(nowrap('点击看明细'));
                 return cardHtml(
-                    rule.rule_name || rule.rule_id,
+                    rule.rule_name || '未命名规则',
                     rule.triggers || 0,
                     parts.join(' · '),
                     { rule_id: rule.rule_id },
@@ -690,7 +690,7 @@
             const tbody = document.querySelector('#store-table tbody');
             let head = '<tr><th class="num">排名</th><th data-card-title>门店</th><th>售后区域</th><th class="num">计入消息</th><th class="num">触发群数</th><th class="num">规则次数</th>';
             rules.forEach((rule) => {
-                head += '<th class="num"><span class="ds-nowrap">' + escapeHtml(rule.rule_name || rule.rule_id) + '</span>' + ruleHeaderBadges(rule) + '</th>';
+                head += '<th class="num"><span class="ds-nowrap">' + escapeHtml(rule.rule_name || '未命名规则') + '</span>' + ruleHeaderBadges(rule) + '</th>';
             });
             head += '</tr>';
             thead.innerHTML = head;
@@ -800,8 +800,8 @@
             if (window.StcRangePicker) window.StcRangePicker.sync();
             const el = document.getElementById('updated-at');
             el.textContent = meta.updated_at
-                ? '最近计算：' + meta.updated_at + ' · 会话存档自动计算'
-                : '会话存档自动计算，每天 00:00 / 12:00 同步';
+                ? '最近更新：' + meta.updated_at
+                : '每天 00:00 / 12:00 自动更新';
         }
 
         async function reloadAll() {

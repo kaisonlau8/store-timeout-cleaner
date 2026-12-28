@@ -151,7 +151,7 @@ def _seed(conn) -> None:
             "INSERT INTO calc_rule(rule_key,name,minutes,days,start_time,end_time,enabled,effective_from,"
             "source,note,updated_at,updated_by) VALUES (?,?,?,?,?,?,1,?,?,?,?,?)",
             (r["rule_key"], r["name"], r["minutes"], json.dumps(r["days"]), r["start"], r["end"], eff,
-             "scrm-seed", "按 SCRM 规则创建日播种", _now(), "system"),
+             "scrm-seed", "系统默认规则", _now(), "system"),
         )
     set_meta(conn, "rules_seeded", "1")
     _mirror_rule_table(conn)
@@ -441,7 +441,7 @@ def apply_filters(root: str, start: date, end: date, *, llm: bool = True) -> dic
             stats["total"] -= 1
         elif not r:
             stats["valid"] += 1
-        elif r.startswith("LLM"):
+        elif r.startswith(("LLM", "复核剔除")):
             stats["llm_excluded"] += 1
         else:
             stats["rule_excluded"] += 1
@@ -509,7 +509,7 @@ def run(root: str, *, start: date | None = None, end: date | None = None, fetch:
         raise
     finally:
         conn.close()
-    _set_job(phase="规则过滤与 DeepSeek 复核", done=total, total=total)
+    _set_job(phase="规则过滤与智能复核", done=total, total=total)
     stats = apply_filters(root, start, end, llm=llm)
     result = {"start": start.isoformat(), "end": end.isoformat(), "days": total, "fetched_days": fetched,
               "events": counts, **stats}

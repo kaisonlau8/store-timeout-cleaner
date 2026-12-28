@@ -145,7 +145,31 @@ def _rule_maps(conn) -> tuple[dict[str, str], dict[str, int]]:
 
 
 def _read_excel_rows(path: str) -> list[dict[str, Any]]:
-    import pandas as pd
+    try:
+        import pandas as pd
+    except ImportError:
+        from openpyxl import load_workbook
+
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Workbook contains no default style")
+            wb = load_workbook(path, read_only=True, data_only=True)
+            try:
+                sheet = wb.active
+                rows_iter = sheet.iter_rows(values_only=True)
+                header = next(rows_iter, None)
+                if not header:
+                    raise ExcelImportError("Excel 为空")
+                cols = [_norm_col(c) for c in header]
+                required = {"触发时间", "所在会话", "触发超时规则"}
+                missing = required - set(cols)
+                if missing:
+                    raise ExcelImportError("Excel 缺少列：" + "、".join(sorted(missing)))
+                return [
+                    {cols[i]: (row[i] if i < len(row) else None) for i in range(len(cols))}
+                    for row in rows_iter
+                ]
+            finally:
+                wb.close()
 
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", message="Workbook contains no default style")

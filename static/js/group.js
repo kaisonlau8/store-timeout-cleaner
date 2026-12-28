@@ -21,7 +21,7 @@
     }
 
     function sourceLabel(source) {
-        return source === 'scrm' ? 'SCRM 实时' : '本地存档';
+        return source === 'scrm' ? '实时记录' : '历史记录';
     }
 
     function contextHtml(data) {
@@ -46,15 +46,14 @@
         var list = data.members || [];
         var html = '<div class="group-context-box">';
         if (!list.length) {
-            return html + '<div class="sd-empty">SCRM 未返回该群成员</div></div>';
+            return html + '<div class="sd-empty">暂无该群成员信息</div></div>';
         }
         var counts = { staff: 0, customer: 0, robot: 0 };
         list.forEach(function (member) {
             if (counts[member.role] != null) counts[member.role] += 1;
         });
         html += '<p class="sd-sub">共 ' + list.length + ' 人：员工 ' + counts.staff +
-            ' · 客户 ' + counts.customer + ' · 机器人 ' + counts.robot +
-            '（实时取自 SCRM，缓存 10 分钟）</p>';
+            ' · 客户 ' + counts.customer + ' · 机器人 ' + counts.robot + '</p>';
         html += '<table class="store-table"><thead><tr><th>姓名</th><th>角色</th><th>入群时间</th></tr></thead><tbody>';
         html += list.map(function (member) {
             return '<tr><td>' + esc(member.name || '（未知）') + '</td>' +

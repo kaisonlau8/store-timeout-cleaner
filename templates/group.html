@@ -16,7 +16,6 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=6">
     <style>
-        .group-id { color: var(--color-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
         .summary-cards.group-metrics .value { font-size: 26px; }
         .summary-cards.group-metrics .value.group-latest { font-size: 15px; font-weight: 500; }
         .container .store-table-wrapper.ds-collapse { max-height: none; }
@@ -39,7 +38,7 @@
     <div class="container" {% if info %}data-group-room="{{ info.room_id }}"{% endif %}>
         <header class="ant-page-header" data-ds-back="{{ back_href }}" data-ds-back-label="{{ back_label }}">
             <div class="ant-page-header-heading">
-                <h1>{% if info %}{{ info.group_name or info.room_id }}{% else %}群详情{% endif %}</h1>
+                <h1>{% if info %}{{ info.group_name or '未命名客户群' }}{% else %}群详情{% endif %}</h1>
                 <div class="ant-page-header-sub">
 {% if info %}
                     {% if info.store %}<a class="store-link" href="{{ back_href }}">{{ info.store }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}未归店{% endif %}
@@ -48,7 +47,6 @@
                     · 群人数 {% if info.member_count is not none %}{{ info.member_count }}{% else %}未同步{% endif %}
                     · 创建时间 {{ info.create_time|minute_time or '未知' }}
                     · <span class="ant-tag{% if info.in_robot %} ant-tag-success{% endif %}">{{ '已拉机器人' if info.in_robot else '未拉机器人' }}</span>
-                    · <span class="group-id">群 ID：{{ info.room_id }}</span>
 {% endif %}
                 </div>
             </div>
@@ -59,7 +57,7 @@
             <div class="ant-empty">
                 <div class="ant-empty-image"><svg class="ai" aria-hidden="true"><use href="#i-inbox"/></svg></div>
                 <h2 class="ant-empty-title">没有这个群</h2>
-                <p class="ant-empty-desc">未找到该客户群记录，可能尚未同步或群 ID 有误。</p>
+                <p class="ant-empty-desc">未找到该客户群记录，可能尚未同步或链接有误。</p>
                 <p><a class="store-link" href="/">返回拉群覆盖<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a></p>
             </div>
         </div>
@@ -82,7 +80,7 @@
             <div class="card">
                 <h4>已剔除</h4>
                 <div class="stat-row">
-                    <span class="label">规则过滤 / LLM 复核</span>
+                    <span class="label">不计考核消息</span>
                     <span class="value">{{ counts.kpi_excluded }}</span>
                 </div>
             </div>
@@ -145,7 +143,7 @@
                         <td>{{ e.created_at }}</td>
                         <td>{{ e.rule_name or '—' }}{{ e.rule_name|kpi_tag }}</td>
                         <td class="cell-msg">{{ (e.content or '—')[:120] }}</td>
-                        <td><span class="ant-tag">{{ e.reason or '—' }}</span></td>
+                        <td><span class="ant-tag">{{ (e.reason|display_reason) or '—' }}</span></td>
                         <td><button type="button" class="sd-btn" data-ctx data-msg="{{ e.msg_id }}" data-at="{{ e.created_at }}" data-min="{{ e.minutes }}" aria-expanded="false">聊天上下文</button></td>
                     </tr>
                     {% else %}
@@ -163,6 +161,6 @@
     </div>
     {% include '_footer.html' %}
     <script>{{ ds_cards()|safe }}</script>
-    <script src="{{ url_for('static', filename='js/group.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='js/group.js') }}?v=4"></script>
 </body>
 </html>

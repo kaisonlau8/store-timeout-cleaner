@@ -70,7 +70,7 @@ class ScoreMathTests(unittest.TestCase):
         ranked_mean = (100 + 100 + 60 + 60 + 60) / 5
         self.assertEqual(by["档案外"]["kind"], "avg")
         self.assertAlmostEqual(by["档案外"]["score"], ranked_mean)
-        self.assertEqual(by["档案外"]["tier"], "SCRM无店名/平均分")
+        self.assertEqual(by["档案外"]["tier"], "无群档案/平均分")
         self.assertIsNone(by["档案外"]["rank"])
         self.assertAlmostEqual(by["甲"]["rate"], 2.4)
         self.assertEqual(by["档案外"]["valid"], 3)

@@ -40,7 +40,7 @@
             <div class="month-selector timeout-filters groups-filters list-filters" id="groups-list-filters">
                 <div class="selector-group">
                     <label for="list-q">搜索</label>
-                    <input type="search" id="list-q" placeholder="群名或群 ID" autocomplete="off">
+                    <input type="search" id="list-q" placeholder="群名称关键词" autocomplete="off">
                 </div>
                 <div class="selector-group">
                     <label for="list-theater-select">售后区域</label>
@@ -170,9 +170,9 @@
     </div>
     {% include '_footer.html' %}
     <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=2"></script>
-    <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=7"></script>
-    <script src="{{ url_for('static', filename='js/groups.js') }}?v=9"></script>
-    <script src="{{ url_for('static', filename='js/groups-list.js') }}?v=7"></script>
+    <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=8"></script>
+    <script src="{{ url_for('static', filename='js/groups.js') }}?v=10"></script>
+    <script src="{{ url_for('static', filename='js/groups-list.js') }}?v=8"></script>
     <script>{{ ds_cards()|safe }}</script>
 </body>
 </html>

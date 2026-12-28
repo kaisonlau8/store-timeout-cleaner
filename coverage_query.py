@@ -426,7 +426,7 @@ def store_coverage_detail(
     has_events = False
     if event_cols:
         for row in conn.execute(
-            f"SELECT e.*, COALESCE(NULLIF({room_name}, ''), NULLIF(c.group_name, ''), e.room_id) AS group_name "
+            f"SELECT e.*, COALESCE(NULLIF({room_name}, ''), NULLIF(c.group_name, ''), '') AS group_name "
             "FROM timeout_event e LEFT JOIN chat_store c ON c.room_id = e.room_id "
             "WHERE TRIM(e.store) = ? ORDER BY e.created_at DESC, e.msg_id, e.rule_id", (name,)
         ):
