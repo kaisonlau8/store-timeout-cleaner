@@ -19,3 +19,5 @@ timeout.db-shm
 .env.bak*
 .scrm-net*.lock
 data/weekly_reports/
+.impeccable/hook.cache.json
+

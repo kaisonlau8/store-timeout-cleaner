@@ -12,7 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('pagehide', () => { pollStopped = true; clearTimeout(polling); });
 
     const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-    const days = (list) => (list.length === 7 ? '每天' : list.map((d) => '周' + DAY[d]).join('、'));
+    const daysHtml = (list) => (list.length === 7 ? '<span class="ds-nowrap">每天</span>' : list.map((d) => '<span class="ds-nowrap">周' + esc(DAY[d]) + '</span>').join('、'));
     const THIRTY_MINUTE_RULE_ID = '2055182790919555459';
     function isThirtyMinuteRule(group, minutes) {
         return String((group && group.rule_key) || '') === THIRTY_MINUTE_RULE_ID && Number(minutes) === 30;
@@ -27,10 +27,26 @@ document.addEventListener('DOMContentLoaded', () => {
         return '/timeout?' + params.toString();
     }
 
-    async function api(url, body) {
-        const res = await fetch(url, body === undefined ? { credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(10000) } : {
-            method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-        });
+    function notifyRulesChanged() {
+        try { localStorage.setItem('stc_rules_updated_at', String(Date.now())); } catch (e) {}
+    }
+
+    async function api(url, body, method) {
+        const init = { credentials: 'same-origin', redirect: 'error' };
+        if (method) {
+            init.method = method;
+            if (body !== undefined) {
+                init.headers = { 'Content-Type': 'application/json' };
+                init.body = JSON.stringify(body);
+            }
+        } else if (body === undefined) {
+            init.signal = AbortSignal.timeout(10000);
+        } else {
+            init.method = 'POST';
+            init.headers = { 'Content-Type': 'application/json' };
+            init.body = JSON.stringify(body);
+        }
+        const res = await fetch(url, init);
         let j = {};
         try { j = await res.json(); } catch (e) { j = {}; }
         if (!res.ok) { const error = new Error(j.error || ('请求失败 ' + res.status)); error.status = res.status; throw error; }
@@ -45,14 +61,15 @@ document.addEventListener('DOMContentLoaded', () => {
             const logHref = ruleLogHref(c.rule_key);
             const hist = g.history.length > 1 ? '<div class="hist">历史版本：' + g.history.slice(1).map((h) =>
                 esc(h.effective_from + ' ~ ' + (h.effective_to || '…') + ' · ' + h.minutes + ' 分钟 · ' + h.start_time + '-' + h.end_time + (h.enabled ? '' : ' · 停用'))).join('<br>') + '</div>' : '';
-            return '<tr><td data-card-title><strong>' + esc(c.name) + '</strong>' + (c.note ? '<div class="hist ds-text-pretty">' + esc(c.note) + '</div>' : '') + hist + '</td>' +
-                '<td><span class="ds-nowrap">' + esc(c.minutes) + ' 分钟</span></td><td>' + esc(days(c.days)) + '</td><td><span class="ds-nowrap">' + esc(c.start_time + ' - ' + c.end_time) + '</span></td>' +
+            return '<tr><td data-card-title><strong class="rule-name ds-text-pretty">' + esc(c.name) + '</strong>' + (c.note ? '<div class="hist ds-text-pretty">' + esc(c.note) + '</div>' : '') + hist + '</td>' +
+                '<td><span class="ds-nowrap">' + esc(c.minutes) + ' 分钟</span></td><td>' + daysHtml(c.days) + '</td><td><span class="ds-nowrap">' + esc(c.start_time + ' - ' + c.end_time) + '</span></td>' +
                 '<td><span class="ds-nowrap">' + esc(c.effective_from) + ' 起</span>' + (c.effective_to ? '<br>至 <span class="ds-nowrap">' + esc(c.effective_to) + '</span>' : '') + '</td>' +
                 '<td>' + (c.enabled ? '<span class="ant-tag ant-tag-success">启用</span>' : '<span class="ant-tag">停用</span>') + '</td>' +
                 '<td>' + (c.counts_for_kpi ? '<span class="ant-tag ant-tag-processing">计入 KPI</span>' : '<span class="ant-tag ant-tag-warning kpi-off">仅展示，不计 KPI</span>') + '</td>' +
                 '<td><div class="ops"><a class="ant-btn ant-btn-sm" data-rule-log="' + i + '" href="' + esc(logHref) + '"><svg class="ai" aria-hidden="true"><use href="#i-right"/></svg>查看触发记录</a>' +
                 '<button type="button" class="ant-btn ant-btn-sm" data-edit="' + i + '"><svg class="ai" aria-hidden="true"><use href="#i-edit"/></svg>编辑</button>' +
-                '<button type="button" class="ant-btn ant-btn-sm" data-toggle="' + i + '">' + (c.enabled ? '停用' : '启用') + '</button></div></td></tr>';
+                '<button type="button" class="ant-btn ant-btn-sm" data-toggle="' + i + '">' + (c.enabled ? '停用' : '启用') + '</button>' +
+                '<button type="button" class="ant-btn ant-btn-sm ant-btn-danger" data-delete="' + i + '"><svg class="ai" aria-hidden="true"><use href="#i-delete"/></svg>删除</button></div></td></tr>';
         }).join('') : '<tr><td colspan="8" class="cl-muted" style="text-align:center">暂无规则</td></tr>';
         const a = payload.archive || {};
         $('archive-info').textContent = a.days ? '会话存档 ' + a.from + ' ~ ' + a.to + '（' + a.days + ' 天）' : '会话存档尚未拉取';
@@ -189,6 +206,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     async function submit(body, key) {
         const res = await api('/api/admin/rules' + (key ? '/' + encodeURIComponent(key) : ''), body);
+        notifyRulesChanged();
         FB.message('success', res.started ? '已保存，正在从 ' + res.recompute_from + ' 起重算' : '已保存；已有重算在进行，完成后请再点「全部重算」');
         await load();
         if (res.job) showJob(res.job);
@@ -225,9 +243,36 @@ document.addEventListener('DOMContentLoaded', () => {
             submitInFlight = false;
         }
     });
+    let deletingRule = null;
+    function openDeleteConfirm(g) {
+        deletingRule = g;
+        $('delete-confirm-title').textContent = '确认删除规则「' + g.current.name + '」？';
+        $('delete-confirm-content').textContent = '删除后将移除该规则及其全部历史版本，并自动重算受影响日期的超时统计。';
+        $('delete-confirm-mask').hidden = false;
+        $('delete-confirm').hidden = false;
+        requestAnimationFrame(() => {
+            $('delete-confirm-mask').classList.add('on');
+            $('delete-confirm').classList.add('on');
+        });
+        $('delete-confirm-cancel').focus();
+    }
+    function closeDeleteConfirm() {
+        deletingRule = null;
+        $('delete-confirm-mask').classList.remove('on');
+        $('delete-confirm').classList.remove('on');
+        $('delete-confirm-mask').hidden = true;
+        $('delete-confirm').hidden = true;
+    }
+
     document.querySelector('#rules-table').addEventListener('click', async (ev) => {
         const ed = ev.target.closest('[data-edit]');
         if (ed) { openModal(Number(ed.dataset.edit)); return; }
+        const del = ev.target.closest('[data-delete]');
+        if (del) {
+            const target = rules[Number(del.dataset.delete)];
+            if (target) openDeleteConfirm(target);
+            return;
+        }
         const tg = ev.target.closest('[data-toggle]');
         if (!tg) return;
         const g = rules[Number(tg.dataset.toggle)]; const c = g.current;
@@ -238,6 +283,26 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (e) { FB.message('error', e.message); }
         finally { FB.setButtonLoading(tg, false); }
     });
+    $('delete-confirm-mask').addEventListener('click', closeDeleteConfirm);
+    $('delete-confirm-cancel').addEventListener('click', closeDeleteConfirm);
+    $('delete-confirm-ok').addEventListener('click', async () => {
+        if (!deletingRule) return;
+        const target = deletingRule;
+        const btn = $('delete-confirm-ok');
+        FB.setButtonLoading(btn, true);
+        try {
+            const res = await api('/api/admin/rules/' + encodeURIComponent(target.rule_key), undefined, 'DELETE');
+            closeDeleteConfirm();
+            notifyRulesChanged();
+            FB.message('success', res.started ? '已删除规则，正在重算统计' : '已删除规则');
+            await load();
+            if (res.job) showJob(res.job);
+        } catch (e) {
+            FB.message('error', e.message);
+        } finally {
+            FB.setButtonLoading(btn, false);
+        }
+    });
     $('btn-new').addEventListener('click', () => openModal(null));
     $('rule-x').addEventListener('click', closeModal);
     $('rule-cancel').addEventListener('click', closeModal);
@@ -247,7 +312,8 @@ document.addEventListener('DOMContentLoaded', () => {
     $('kpi-confirm-ok').addEventListener('click', () => finishKpiConfirm(true));
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
-        if (!$('kpi-confirm').hidden) finishKpiConfirm(false);
+        if (!$('delete-confirm').hidden) closeDeleteConfirm();
+        else if (!$('kpi-confirm').hidden) finishKpiConfirm(false);
         else if (!$('rule-modal').hidden) closeModal();
     });
     $('btn-recompute').addEventListener('click', async () => {

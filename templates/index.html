@@ -10,7 +10,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=6">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=7">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
 </head>
 <body>
@@ -125,7 +125,7 @@
                     <tr>
                         <td>{{ loop.index }}</td>
                         <td data-card-title><a class="store-link" href="{{ coverage_store_href(row.name, coverage.theater, coverage.q) }}">{{ row.name | nobreak_tail }}</a></td>
-                        <td>{% if row.theater %}<a class="store-link" href="{{ theater_href(row.theater, request.args.get('start', ''), request.args.get('end', '')) }}">{{ row.theater | nobreak_tail }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}—{% endif %}</td>
+                        <td>{% if row.theater %}<a class="store-link" href="{{ theater_href(row.theater, request.args.get('start', ''), request.args.get('end', '')) }}"><span>{{ row.theater | nobreak_tail }}</span><svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}—{% endif %}</td>
                         <td>{{ row.group_count }}</td>
                         <td>{{ row.robot_group_count }}</td>
                     </tr>

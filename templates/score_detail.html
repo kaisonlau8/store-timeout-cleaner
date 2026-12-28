@@ -12,11 +12,11 @@
     <style>{{ ds_css()|safe }}</style>
     {% include '_range_assets.html' %}
     {% from '_range_picker.html' import picker with context %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=6">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=7">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=5">
     <style>
         .msg-cell { max-width: 420px; white-space: pre-wrap; word-break: break-word; }
-        .score-note { margin: 0 0 12px; color: rgba(0,0,0,.65); font-size: 13px; }
+        .score-note { margin: 0 0 12px; color: var(--color-text-secondary); font: var(--type-body-2); line-height: 1.6; }
     </style>
 </head>
 <body>

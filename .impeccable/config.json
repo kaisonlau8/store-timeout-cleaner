@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "skipped-heading",
+        "value": "*",
+        "files": [
+          "templates/index.html"
+        ],
+        "createdAt": "2026-12-28T06:23:15.040Z",
+        "reason": "Legacy .card h4 headings sit inside Jinja else-branch opposite empty-state h2; existing CSS and tests bind .card h4"
+      },
+      {
+        "rule": "skipped-heading",
+        "value": "*",
+        "files": [
+          "templates/theater.html"
+        ],
+        "createdAt": "2026-12-28T06:23:15.059Z",
+        "reason": "Summary .card h4 headings sit inside Jinja else-branch opposite not_found h2; test_theater_page.py asserts literal h4 tags"
+      }
+    ]
+  }
+}

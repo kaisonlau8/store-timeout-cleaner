@@ -12,7 +12,7 @@
     <style>{{ ds_css()|safe }}</style>
     {% include '_range_assets.html' %}
     {% from '_range_picker.html' import picker with context %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=6">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=7">
     <style>
         .score-pill { display: inline-block; min-width: 3em; padding: 0 8px; border-radius: 4px; font-weight: 600; text-align: center; }
         .score-100 { background: var(--color-status-lime-background); color: var(--color-status-lime-text); }
@@ -20,8 +20,9 @@
         .score-60 { background: var(--color-status-yellow-background); color: var(--color-status-yellow-text); }
         .score-0 { background: var(--color-badge-neutral-background); color: var(--color-text-primary); }
         .score-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-        .score-note { margin: 0 0 12px; color: rgba(0,0,0,.65); font-size: 13px; }
-        .store-table td.num, .store-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+        .score-notes { display: flex; flex-direction: column; gap: 6px; margin: 0 0 20px; }
+        .score-note { margin: 0; color: var(--color-text-secondary); font: var(--type-body-2); line-height: 1.65; }
+        .store-table td.num, .store-table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .score-list { max-height: none; }
     </style>
 </head>
@@ -67,31 +68,33 @@
             <button class="filter-btn" type="submit">查询</button>
         </form>
 
+        <div class="score-notes">
         {% if not report.llm_available %}
         <p class="score-note" id="llm-status" data-auto="0">LLM复核关闭</p>
         {% elif report.llm_cached < report.llm_pending %}
-        <p class="score-note" id="llm-status" data-auto="{{ '1' if report.llm_job.status == 'running' else '0' }}" data-start="{{ report.start }}" data-end="{{ report.end }}" data-state="{{ report.llm_job.status }}" data-since="{{ report.llm_job.updated_at }}">LLM复核已自动计入。{% if report.llm_job.status == 'running' %}未缓存消息由后台补齐，完成后自动更新得分。{% else %}本次复核已结束，未缓存消息仍按规则计入，后续由同步补齐。{% endif %}</p>
+        <p class="score-note ds-text-pretty" id="llm-status" data-auto="{{ '1' if report.llm_job.status == 'running' else '0' }}" data-start="{{ report.start }}" data-end="{{ report.end }}" data-state="{{ report.llm_job.status }}" data-since="{{ report.llm_job.updated_at }}">LLM复核已自动计入。{% if report.llm_job.status == 'running' %}未缓存消息由后台补齐，完成后自动更新得分。{% else %}本次复核已结束，未缓存消息仍按规则计入，后续由同步补齐。{% endif %}</p>
         {% else %}
         <p class="score-note" id="llm-status" data-auto="0" data-start="{{ report.start }}" data-end="{{ report.end }}">LLM复核已自动计入</p>
         {% endif %}
 
-        <p class="score-note">
+        <p class="score-note ds-text-pretty">
             超时率 = (有效超时 + {{ report.m }}×μ) / (机器人群数 + {{ report.m }}) × 100，
-            μ = 参与排名门店有效超时 / 机器人群 = {{ '%.3f'|format(report.mu_per_100) }} / 百群。
-            按超时率从低到高，名次 ≤ 20% 为 100 分，≤ 50% 为 80 分，其余 60 分；同率并列取较高档。
-            参与排名 {{ report.ranked }} 家。未归店超时 {{ report.unmatched }} 条。
+            <span class="ds-nowrap">μ = 参与排名门店有效超时 / 机器人群 = {{ '%.3f'|format(report.mu_per_100) }} / 百群。</span>
+            按超时率从低到高，<span class="ds-nowrap">名次 ≤ 20% 为 100 分</span>，<span class="ds-nowrap">≤ 50% 为 80 分</span>，<span class="ds-nowrap">其余 60 分；</span><span class="ds-nowrap">同率并列取较高档。</span>
+            <span class="ds-nowrap">参与排名 {{ report.ranked }} 家。</span><span class="ds-nowrap">未归店超时 {{ report.unmatched }} 条。</span>
         </p>
         {% if report.filtered %}
-        <p class="score-note">当前筛选 {{ report.matched }} 家（战区 {{ report.theater or '全部' }}{% if report.q %}，门店「{{ report.q }}」{% endif %}）。分档仍按全部参与排名门店计算。</p>
+        <p class="score-note ds-text-pretty">当前筛选 {{ report.matched }} 家（战区 {{ report.theater or '全部' }}{% if report.q %}，门店「{{ report.q }}」{% endif %}）。分档仍按全部参与排名门店计算。</p>
         {% endif %}
         {% if report.missing_message %}
-        <p class="score-note">有 {{ report.missing_message }} 条超时对不上消息正文，话术、寒暄和仅 @ 规则已跳过，仍会做重复触发和 30 分钟合并。</p>
+        <p class="score-note ds-text-pretty">有 {{ report.missing_message }} 条超时对不上消息正文，话术、寒暄和仅 @ 规则已跳过，仍会做重复触发和 30 分钟合并。</p>
         {% endif %}
+        </div>
 
         <div class="stat-block store-block">
-            <div class="table-head"><h3>门店得分</h3></div>
+            <div class="table-head"><h2>门店得分</h2></div>
             <div class="store-table-wrapper score-list">
-                <table class="store-table" data-ds-primary>
+                <table class="store-table score-table" data-ds-primary>
                     <thead>
                         <tr>
                             <th data-card-title>门店名称</th>
@@ -111,14 +114,14 @@
                         {% for row in report.stores %}
                         <tr>
                             <td data-card-title><a href="/score/store?name={{ row.name|urlencode }}&amp;start={{ report.start }}&amp;end={{ report.end }}{% if report.theater %}&amp;theater={{ report.theater|urlencode }}{% endif %}{% if report.q %}&amp;q={{ report.q|urlencode }}{% endif %}">{{ row.name | nobreak_tail }}</a></td>
-                            <td>{{ row.code or '—' }}</td>
-                            <td>{% if row.theater %}<a class="store-link" href="{{ theater_href(row.theater, report.start, report.end) }}">{{ row.theater | nobreak_tail }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}—{% endif %}</td>
+                            <td class="col-nowrap">{{ row.code or '—' }}</td>
+                            <td class="col-nowrap">{% if row.theater %}<a class="store-link" href="{{ theater_href(row.theater, report.start, report.end) }}"><span>{{ row.theater | nobreak_tail }}</span><svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}—{% endif %}</td>
                             <td class="num">{{ row.robot_group_count }}</td>
                             <td class="num">{{ row.raw }}</td>
                             <td class="num">{{ row.valid }}</td>
                             <td class="num">{{ row.llm_excluded or 0 }}</td>
                             <td class="num">{% if row.kind in ['zero', 'avg'] or row.rate is none %}—{% else %}{{ '%.2f'|format(row.rate) }}{% endif %}</td>
-                            <td>{{ row.tier or '—' }}</td>
+                            <td class="col-nowrap">{{ row.tier or '—' }}</td>
                             <td class="num"><span class="score-pill {% if row.score >= 100 %}score-100{% elif row.score >= 80 %}score-80{% elif row.score >= 60 %}score-60{% else %}score-0{% endif %}">{{ '%.2f'|format(row.score) }}</span></td>
                             <td>{{ row.remark or '—' }}</td>
                         </tr>

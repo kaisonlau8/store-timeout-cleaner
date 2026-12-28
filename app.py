@@ -528,9 +528,20 @@ def _rule_name(rule_id: str) -> str:
     except Exception:
         return ""
     try:
-        row = conn.execute(
-            "SELECT rule_name FROM timeout_rule WHERE rule_id=? LIMIT 1", (rule_id,)
+        row = None
+        has_calc = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='calc_rule'"
         ).fetchone()
+        if has_calc:
+            row = conn.execute(
+                "SELECT name AS rule_name FROM calc_rule WHERE rule_key=? "
+                "ORDER BY effective_from DESC, id DESC LIMIT 1",
+                (rule_id,),
+            ).fetchone()
+        if row is None:
+            row = conn.execute(
+                "SELECT rule_name FROM timeout_rule WHERE rule_id=? LIMIT 1", (rule_id,)
+            ).fetchone()
         if row is None:
             row = conn.execute(
                 "SELECT rule_name FROM timeout_event WHERE rule_id=? "
@@ -843,7 +854,7 @@ def admin_rules_page():
 def admin_rules_list():
     if not _is_admin():
         abort(403)
-    conn = timeout_algo.open_db(ROOT)
+    conn = timeout_algo.open_db(ROOT, db_path=_db_path())
     try:
         rules = timeout_algo.list_rules(conn)
         from timeout_store import get_meta
@@ -867,7 +878,7 @@ def admin_rules_save(rule_key=None):
     if not _is_admin():
         abort(403)
     data = request.get_json(silent=True) or {}
-    conn = timeout_algo.open_db(ROOT)
+    conn = timeout_algo.open_db(ROOT, db_path=_db_path())
     try:
         key, since = timeout_algo.save_rule(conn, data, rule_key=rule_key, actor=_actor())
     except ValueError as exc:
@@ -879,6 +890,22 @@ def admin_rules_save(rule_key=None):
     started = _start_recompute(since)
     return jsonify({"rule_key": key, "recompute_from": since.isoformat(), "started": started,
                     "job": timeout_algo.job_status()})
+
+
+@app.route("/api/admin/rules/<rule_key>", methods=["DELETE"])
+def admin_rules_delete(rule_key):
+    if not _is_admin():
+        abort(403)
+    conn = timeout_algo.open_db(ROOT, db_path=_db_path())
+    try:
+        since = timeout_algo.delete_rule(conn, rule_key)
+    except KeyError:
+        return jsonify({"error": "规则不存在"}), 404
+    finally:
+        conn.close()
+    started = _start_recompute(since) if since is not None else False
+    return jsonify({"deleted": rule_key, "recompute_from": since.isoformat() if since else "",
+                    "started": started, "job": timeout_algo.job_status()})
 
 
 @app.route("/api/admin/recompute", methods=["POST"])

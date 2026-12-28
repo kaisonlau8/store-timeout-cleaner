@@ -12,11 +12,11 @@
     <style>{{ ds_css()|safe }}</style>
     {% include '_range_assets.html' %}
     {% from '_range_picker.html' import picker with context %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=6">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=7">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=5">
     <style>
-        .rule-card-info { display: inline-flex; align-items: center; margin-left: 6px; color: rgba(0,0,0,.45); vertical-align: -2px; cursor: help; }
+        .rule-card-info { display: inline-flex; align-items: center; margin-left: 6px; color: var(--color-text-secondary); vertical-align: -2px; cursor: help; }
         .rule-card-info .ai { font-size: 14px; }
     </style>
 </head>
@@ -34,12 +34,6 @@
                 <h1>超时提醒统计</h1>
             </div>
         </header>
-
-        {% if is_admin %}
-        <div class="ant-alert ant-alert-info source-alert">
-            <span class="ant-alert-content">超时数据按配置规则自动统计，已过滤非有效客户消息。<a href="/admin/rules">管理计算规则</a></span>
-        </div>
-        {% endif %}
 
         <div class="month-selector timeout-filters list-filters">
             <div class="selector-group">
@@ -73,24 +67,35 @@
         {% endif %}
 
         <div id="timeout-results">
-        <div class="summary-cards" id="total-cards"></div>
+        <div class="summary-cards timeout-totals" id="total-cards"></div>
         <div class="summary-cards rule-cards" id="rule-cards"></div>
 
         <div class="chart-card">
-            <h3>超时提醒趋势</h3>
-            <p class="chart-hint">实线为有效超时消息数，虚线为各规则触发次数。</p>
+            <div class="chart-card-head">
+                <div>
+                    <h2>超时提醒趋势</h2>
+                    <p class="chart-hint" id="chart-hint">实线为汇总 KPI，虚线为各规则触发次数；可自选展示指标。</p>
+                </div>
+                <div class="chart-presets" id="chart-presets" role="group" aria-label="图表指标快捷选择">
+                    <button type="button" class="ant-btn ant-btn-sm" data-chart-preset="default">默认</button>
+                    <button type="button" class="ant-btn ant-btn-sm" data-chart-preset="kpi">仅 KPI</button>
+                    <button type="button" class="ant-btn ant-btn-sm" data-chart-preset="all">全选</button>
+                </div>
+            </div>
+            <div class="chart-kpi-picker" id="chart-kpi-picker" aria-label="图表 KPI 与规则选择"></div>
             <div class="chart-wrap">
                 <canvas id="timeout-chart"></canvas>
+                <div class="chart-empty" id="chart-empty" hidden>请至少选择一个 KPI 指标或规则以查看图表</div>
             </div>
         </div>
 
         <div class="stat-block store-block">
             <div class="table-head">
-                <h3>门店明细</h3>
+                <h2>门店明细</h2>
                 <a class="export-link" id="export-link" data-antd-export data-loading-text="导出中" href="/api/timeout/export"><span data-btn-label>导出 CSV</span></a>
             </div>
             <div class="store-table-wrapper timeout-table-wrap">
-                <table class="store-table" id="store-table" data-ds-primary>
+                <table class="store-table timeout-table" id="store-table" data-ds-primary>
                     <thead></thead>
                     <tbody></tbody>
                 </table>
@@ -100,7 +105,7 @@
     </div>
     {% include '_footer.html' %}
     <script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/timeout.js') }}?v=13"></script>
+    <script src="{{ url_for('static', filename='js/timeout.js') }}?v=14"></script>
     <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=7"></script>
     <script>{{ ds_cards()|safe }}</script>
 </body>

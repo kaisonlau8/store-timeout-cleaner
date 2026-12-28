@@ -1,14 +1,17 @@
 .rules-actions{display:flex;gap:8px;flex-wrap:wrap}
 .rules-actions .ant-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .job-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px;font-size:14px}
-.rules-table td,.rules-table th{vertical-align:middle}
-.rules-table .ops{display:flex;gap:8px;flex-wrap:wrap}
-.rules-table .hist{font:var(--type-caption-1);color:var(--color-text-secondary);margin-top:4px}
+.rules-table td,.rules-table th{vertical-align:middle;padding:10px 8px}
+.rules-table th{white-space:nowrap}
+.rules-table td:first-child{min-width:140px}
+.rules-table .rule-name{display:inline-block}
+.rules-table .ops{display:flex;gap:4px;flex-wrap:wrap}
+.rules-table .hist{font:var(--type-caption-1);color:var(--color-text-secondary);margin-top:4px;line-height:1.5}
 .rule-mask{position:fixed;inset:0;background:var(--color-overlay);z-index:1300;opacity:0;transition:opacity .2s ease}.rule-mask.on{opacity:1}
-.rule-modal,.kpi-confirm{background:var(--color-background-primary-default);border:1px solid var(--color-border-button-default);border-radius:var(--radius-2-5xl);box-shadow:var(--shadow-lg)}
+.rule-modal,.kpi-confirm,.delete-confirm{background:var(--color-background-primary-default);border:1px solid var(--color-border-button-default);border-radius:var(--radius-2-5xl);box-shadow:var(--shadow-lg)}
 .rule-modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);opacity:0;transition:opacity .2s ease,transform .2s cubic-bezier(.23,1,.32,1);width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;z-index:1301}.rule-modal.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .rule-modal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 24px 8px}
-.rule-modal-head h3{margin:0;font:var(--type-headline)}
+.rule-modal-head h2,.rule-modal-head h3{margin:0;font:var(--type-headline)}
 .rule-x{border:0;background:none;font-size:20px;line-height:1;width:32px;height:32px;cursor:pointer;color:var(--color-foreground-icon-secondary);border-radius:var(--radius-lg)}
 @media (hover: hover){.rule-x:hover{background:var(--color-background-primary-hover)}}
 .rule-form{display:flex;flex-direction:column;gap:12px;padding:8px 24px 20px}
@@ -32,26 +35,27 @@
 
 @media (prefers-reduced-motion: reduce){.rule-mask,.rule-modal{transition:none}}
 
-/* 非 30 分钟规则勾选 KPI 的前端二次确认（antd modal 结构） */
-.kpi-confirm-mask{position:fixed;inset:0;background:var(--color-overlay);z-index:1310;opacity:0;transition:opacity .2s ease}
-.kpi-confirm-mask.on{opacity:1}
-.kpi-confirm{position:fixed;left:50%;top:50%;z-index:1311;width:min(416px,calc(100vw - 32px));box-sizing:border-box;opacity:0;transform:translate(-50%,-50%) scale(.96);transition:opacity .2s ease,transform .2s cubic-bezier(.23,1,.32,1)}
-.kpi-confirm.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
-.kpi-confirm .ant-modal-content{padding:0;border:0;box-shadow:none;background:transparent}
-.kpi-confirm .ant-modal-body{padding:20px 24px 8px}
-.kpi-confirm .ant-modal-confirm-title{font:var(--type-headline);color:var(--color-text-primary)}
-.kpi-confirm .ant-modal-confirm-content{margin-top:8px;font:var(--type-body);color:var(--color-text-secondary)}
-.kpi-confirm .ant-modal-confirm-btns{display:flex;justify-content:flex-end;gap:8px;padding:12px 24px 20px}
-.kpi-confirm .ant-modal-confirm-btns .ant-btn{min-width:72px}
-.kpi-confirm[hidden],.kpi-confirm-mask[hidden]{display:none!important}
-@media (prefers-reduced-motion: reduce){.kpi-confirm-mask,.kpi-confirm{transition:none}}
+/* 非 30 分钟规则勾选 KPI 与删除规则的前端二次确认（antd modal 结构） */
+.kpi-confirm-mask,.delete-confirm-mask{position:fixed;inset:0;background:var(--color-overlay);z-index:1310;opacity:0;transition:opacity .2s ease}
+.kpi-confirm-mask.on,.delete-confirm-mask.on{opacity:1}
+.kpi-confirm,.delete-confirm{position:fixed;left:50%;top:50%;z-index:1311;width:min(416px,calc(100vw - 32px));box-sizing:border-box;opacity:0;transform:translate(-50%,-50%) scale(.96);transition:opacity .2s ease,transform .2s cubic-bezier(.23,1,.32,1)}
+.kpi-confirm.on,.delete-confirm.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.kpi-confirm .ant-modal-content,.delete-confirm .ant-modal-content{padding:0;border:0;box-shadow:none;background:transparent}
+.kpi-confirm .ant-modal-body,.delete-confirm .ant-modal-body{padding:20px 24px 8px}
+.kpi-confirm .ant-modal-confirm-title,.delete-confirm .ant-modal-confirm-title{font:var(--type-headline);color:var(--color-text-primary)}
+.kpi-confirm .ant-modal-confirm-content,.delete-confirm .ant-modal-confirm-content{margin-top:8px;font:var(--type-body);color:var(--color-text-secondary)}
+.kpi-confirm .ant-modal-confirm-btns,.delete-confirm .ant-modal-confirm-btns{display:flex;justify-content:flex-end;gap:8px;padding:12px 24px 20px}
+.kpi-confirm .ant-modal-confirm-btns .ant-btn,.delete-confirm .ant-modal-confirm-btns .ant-btn{min-width:72px}
+.kpi-confirm[hidden],.kpi-confirm-mask[hidden],.delete-confirm[hidden],.delete-confirm-mask[hidden]{display:none!important}
+@media (prefers-reduced-motion: reduce){.kpi-confirm-mask,.kpi-confirm,.delete-confirm-mask,.delete-confirm{transition:none}}
 
-/* 操作列：桌面一行放下三个操作；移动端卡片内允许换行 */
-.rules-table th:last-child,.rules-table td:last-child{white-space:nowrap}
+/* 操作列：桌面一行放下操作按钮不裁切；移动端主操作通栏 + 3 个短按钮等宽一行 */
+.rules-table th:last-child,.rules-table td:last-child{white-space:nowrap;text-align:left;font-weight:400;color:var(--color-text-primary)}
 .rules-table .ops{flex-wrap:nowrap}
-.rules-table .ops .ant-btn{white-space:nowrap}
+.rules-table .ops .ant-btn{white-space:nowrap;padding:0 7px}
 @media (max-width:860px){
   .rules-table th:last-child,.rules-table td:last-child{white-space:normal}
-  .rules-table .ops{flex-wrap:wrap}
-  .rules-table .ops .ant-btn{flex:1 1 auto}
+  .rules-table .ops{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+  .rules-table .ops [data-rule-log]{flex:1 0 100%;justify-content:center}
+  .rules-table .ops .ant-btn{flex:1 1 auto;justify-content:center;padding:4px 8px!important;white-space:nowrap!important}
 }

@@ -25,7 +25,7 @@ class FeedbackSurfaceTests(unittest.TestCase):
         timeout = read("templates/timeout.html")
         self.assertIn('id="export-link" data-antd-export', timeout)
         self.assertNotIn('id="import-progress"', timeout)
-        self.assertIn('source-alert', timeout)
+        self.assertNotIn('source-alert', timeout)
         self.assertIn('id="timeout-results"', timeout)
         self.assertIn('data-loading-text="查询中"', timeout)
         self.assertNotIn('excel-file', timeout)

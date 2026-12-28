@@ -8,9 +8,9 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=6">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=7">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-rules.css') }}?v=5">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-rules.css') }}?v=6">
 </head>
 <body>
     {{ ds_sprite()|safe }}
@@ -40,7 +40,7 @@
         </div>
 
         <div class="stat-block">
-            <div class="table-head"><h3>规则列表</h3><span class="cl-muted" id="archive-info"></span></div>
+            <div class="table-head"><h2>规则列表</h2><span class="cl-muted" id="archive-info"></span></div>
             <div class="store-table-wrapper">
                 <table class="store-table rules-table" id="rules-table" data-ds-primary>
                     <thead><tr><th data-card-title>规则名称</th><th>超时</th><th>生效星期</th><th>时段</th><th>生效日期</th><th>状态</th><th>KPI</th><th>操作</th></tr></thead>
@@ -51,14 +51,14 @@
         </div>
 
         <div class="stat-block" id="last-run-block" hidden>
-            <div class="table-head"><h3>最近一次计算</h3></div>
+            <div class="table-head"><h2>最近一次计算</h2></div>
             <div class="summary-cards" id="last-run"></div>
         </div>
     </div>
 
     <div class="rule-mask" id="rule-mask" hidden></div>
     <div class="rule-modal" id="rule-modal" role="dialog" aria-modal="true" aria-labelledby="rule-title" hidden>
-        <div class="rule-modal-head"><h3 id="rule-title">新建规则</h3><button type="button" class="rule-x ds-close" id="rule-x" aria-label="关闭"><svg class="ai" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+        <div class="rule-modal-head"><h2 id="rule-title">新建规则</h2><button type="button" class="rule-x ds-close" id="rule-x" aria-label="关闭"><svg class="ai" aria-hidden="true"><use href="#i-close"/></svg></button></div>
         <form id="rule-form" class="rule-form" novalidate>
             <label>规则名称<input name="name" maxlength="60" required placeholder="如 30 分钟未回复预警"></label>
             <label>超时分钟<input name="minutes" type="number" min="1" max="240" required></label>
@@ -94,9 +94,22 @@
             </div>
         </div>
     </div>
+    <div class="ant-modal-mask delete-confirm-mask" id="delete-confirm-mask" hidden></div>
+    <div class="ant-modal ant-modal-confirm delete-confirm" id="delete-confirm" role="dialog" aria-modal="true" aria-labelledby="delete-confirm-title" hidden>
+        <div class="ant-modal-content">
+            <div class="ant-modal-body">
+                <div class="ant-modal-confirm-title" id="delete-confirm-title">确认删除规则？</div>
+                <div class="ant-modal-confirm-content" id="delete-confirm-content">删除后将移除该规则及其历史版本，并自动重算统计数据。</div>
+            </div>
+            <div class="ant-modal-confirm-btns">
+                <button type="button" class="ant-btn" id="delete-confirm-cancel">取消</button>
+                <button type="button" class="ant-btn ant-btn-danger-filled" id="delete-confirm-ok"><span data-btn-label>确认删除</span></button>
+            </div>
+        </div>
+    </div>
     {% include '_footer.html' %}
     <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=2"></script>
-    <script src="{{ url_for('static', filename='js/admin-rules.js') }}?v=8"></script>
+    <script src="{{ url_for('static', filename='js/admin-rules.js') }}?v=9"></script>
     <script>{{ ds_cards()|safe }}</script>
 </body>
 </html>

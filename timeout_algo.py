@@ -139,6 +139,11 @@ def non_kpi_rules(root: str, *, db_path: str | None = None) -> tuple[set[str], s
 
 def _seed(conn) -> None:
     if conn.execute("SELECT COUNT(*) FROM calc_rule").fetchone()[0]:
+        if get_meta(conn, "rules_seeded") != "1":
+            set_meta(conn, "rules_seeded", "1")
+            conn.commit()
+        return
+    if get_meta(conn, "rules_seeded") == "1":
         return
     for r in SEED_RULES:
         eff = datetime.fromtimestamp(r["created"], SHANGHAI).date().isoformat()
@@ -148,6 +153,7 @@ def _seed(conn) -> None:
             (r["rule_key"], r["name"], r["minutes"], json.dumps(r["days"]), r["start"], r["end"], eff,
              "scrm-seed", "按 SCRM 规则创建日播种", _now(), "system"),
         )
+    set_meta(conn, "rules_seeded", "1")
     _mirror_rule_table(conn)
     conn.commit()
 
@@ -252,9 +258,52 @@ def save_rule(conn, data: dict[str, Any], *, rule_key: str | None, actor: str) -
                            "ORDER BY id DESC LIMIT 1", (rule_key,)).fetchone()
         kpi = bool(row[0]) if row else True
     conn.execute("UPDATE calc_rule SET counts_for_kpi=? WHERE rule_key=?", (int(bool(kpi)), rule_key))
+    set_meta(conn, "rules_seeded", "1")
     _mirror_rule_table(conn)
     conn.commit()
     return rule_key, recompute_from
+
+
+def delete_rule(conn, rule_key: str) -> date | None:
+    """删除规则的全部版本，立即清理该规则事件并同步 timeout_rule，返回建议重算起始日。"""
+    key = str(rule_key or "").strip()
+    row = conn.execute(
+        "SELECT MIN(effective_from) AS min_from, COUNT(*) AS n FROM calc_rule WHERE rule_key=?",
+        (key,),
+    ).fetchone()
+    if not row or not row["n"]:
+        raise KeyError(key)
+    min_from = row["min_from"]
+    conn.execute("DELETE FROM calc_rule WHERE rule_key=?", (key,))
+    conn.execute("DELETE FROM timeout_event WHERE rule_id=?", (key,))
+    # 若某消息原先以被删规则为主记录、其余保留规则记为「重复触发(同一消息)」，立即提正首条保留记录
+    orphans = [
+        r["msg_id"]
+        for r in conn.execute(
+            """
+            SELECT DISTINCT msg_id FROM timeout_event
+            WHERE exclude_reason = '重复触发(同一消息)'
+              AND msg_id NOT IN (
+                SELECT msg_id FROM timeout_event WHERE ifnull(exclude_reason, '') = ''
+              )
+            """
+        )
+    ]
+    for mid in orphans:
+        first = conn.execute(
+            "SELECT rowid FROM timeout_event WHERE msg_id=? AND exclude_reason='重复触发(同一消息)' "
+            "ORDER BY rule_id, rowid LIMIT 1",
+            (mid,),
+        ).fetchone()
+        if first:
+            conn.execute("UPDATE timeout_event SET exclude_reason='' WHERE rowid=?", (first["rowid"],))
+    set_meta(conn, "rules_seeded", "1")
+    _mirror_rule_table(conn)
+    conn.commit()
+    if not min_from:
+        return None
+    floor = date.fromisoformat((os.environ.get("TIMEOUT_SINCE") or "2026-05-01").strip()[:10])
+    return max(floor, date.fromisoformat(min_from))
 
 
 def _mirror_rule_table(conn) -> None:
