@@ -423,8 +423,7 @@
 
 .month-selector select:focus {
     outline: none;
-    border-color: var(--color-border-focus-ring);
-    box-shadow: var(--shadow-focus-ring);
+    box-shadow: none;
 }
 
 .filter-btn {
@@ -635,8 +634,7 @@
 #store-q:focus,
 #store-input:focus {
     outline: none;
-    border-color: var(--color-border-focus-ring);
-    box-shadow: var(--shadow-focus-ring);
+    box-shadow: none;
 }
 
 .grain-pills {

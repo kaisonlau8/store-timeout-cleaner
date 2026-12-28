@@ -14,7 +14,7 @@
 .rule-form{display:flex;flex-direction:column;gap:12px;padding:8px 24px 20px}
 .rule-form label{display:flex;flex-direction:column;gap:4px;font:var(--type-body-medium);color:var(--color-text-primary)}
 .rule-form input[type=text],.rule-form input:not([type]),.rule-form input[type=number],.rule-form input[type=time],.rule-form input[type=date]{height:36px;padding:4px 12px;border:1px solid var(--color-border-button-default);border-radius:var(--radius-2lg);font:var(--type-body);box-sizing:border-box;width:100%}
-.rule-form input:focus{outline:none;border-color:var(--color-border-focus-ring);box-shadow:var(--shadow-focus-ring)}
+.rule-form input:focus{outline:none;box-shadow:none}
 .rule-form fieldset{border:0;margin:0;padding:0}
 .rule-form legend{font-size:14px;margin-bottom:4px;padding:0}
 .day-pills{display:flex;flex-wrap:wrap;gap:6px}
@@ -22,7 +22,6 @@
 .day-pill input{position:absolute;opacity:0;pointer-events:none}
 .day-pill span{display:inline-flex;align-items:center;justify-content:center;min-width:48px;height:32px;padding:0 10px;border:1px solid var(--color-border-button-default);border-radius:var(--radius-2lg);font:var(--type-body-medium);box-sizing:border-box}
 .day-pill input:checked+span{border-color:var(--color-status-blue-background);color:var(--color-button-ghost-foreground);background:var(--color-pill-tab-blue-selected-background)}
-.day-pill input:focus-visible+span{box-shadow:var(--shadow-focus-ring)}
 .rule-row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .rule-check{flex-direction:row!important;align-items:center;gap:8px!important}
 .rule-tip{margin:0;font-size:12px;line-height:1.6}

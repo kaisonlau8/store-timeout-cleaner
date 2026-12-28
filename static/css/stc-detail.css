@@ -41,7 +41,6 @@ th.col-nowrap,td.col-nowrap{white-space:nowrap}
 @keyframes sdspin{to{transform:rotate(360deg)}}
 .sd-clickable{cursor:pointer}
 .sd-clickable:hover h4,.sd-clickable:hover .value{color:var(--color-button-ghost-foreground)}
-.sd-clickable:focus-visible{outline:2px solid var(--color-border-focus-ring);outline-offset:2px}
 a.sd-num,button.sd-num{color:var(--color-button-ghost-foreground);background:none;border:0;padding:0;font:inherit;cursor:pointer}
 a.sd-num:hover,button.sd-num:hover{text-decoration:underline}
 body.sd-lock{overflow:hidden}
