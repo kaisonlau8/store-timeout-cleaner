@@ -411,14 +411,6 @@
 }
 
 .month-selector select {
-    height: 36px;
-    padding: 0 12px;
-    font: var(--type-body);
-    border: 1px solid var(--color-border-button-default);
-    border-radius: var(--radius-2lg);
-    background-color: var(--color-background-primary-default);
-    color: var(--color-text-primary);
-    cursor: pointer;
     min-width: 100px;
 }
 
@@ -433,7 +425,7 @@
     justify-content: center;
     gap: 6px;
     height: 36px;
-    padding: 0 22px;
+    padding: 0 20px;
     font: var(--type-body-medium);
     line-height: 1;
     color: var(--color-text-white);
@@ -454,14 +446,14 @@
 
 .custom-select {
     position: relative;
-    min-width: 100px;
+    min-width: 108px;
 }
 
 .select-trigger {
     display: flex;
     align-items: center;
     height: 36px;
-    padding: 0 32px 0 14px;
+    padding: 0 38px 0 12px;
     font: var(--type-body);
     line-height: 1;
     border: 1px solid var(--color-border-button-default);
@@ -481,21 +473,28 @@
 .select-trigger::after {
     content: '';
     position: absolute;
-    right: 10px;
+    right: 6px;
     top: 50%;
     transform: translateY(-50%);
-    border: 5px solid transparent;
-    border-top-color: var(--color-foreground-icon-secondary);
+    width: 22px;
+    height: 22px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Crect x='0.5' y='0.5' width='21' height='21' rx='6' fill='%23f5f5f5' stroke='%23e8e8e8'/%3E%3Cpath d='M7.25 9.5 11 13.25 14.75 9.5' fill='none' stroke='%23525252' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 22px 22px;
+    transition: transform 0.2s var(--ds-motion-ease);
+}
+
+@media (hover: hover) {
+    .select-trigger:hover::after {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Crect x='0.5' y='0.5' width='21' height='21' rx='6' fill='%23eff6ff' stroke='%23bedbff'/%3E%3Cpath d='M7.25 9.5 11 13.25 14.75 9.5' fill='none' stroke='%23155dfb' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
 }
 
 .custom-select.open .select-trigger {
-    border-color: var(--color-border-focus-ring);
+    border-color: var(--color-accent-400);
 }
 
 .custom-select.open .select-trigger::after {
     transform: translateY(-50%) rotate(180deg);
-    border-top-color: var(--color-button-ghost-foreground);
-    border-bottom-color: transparent;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Crect x='0.5' y='0.5' width='21' height='21' rx='6' fill='%23eff6ff' stroke='%23bedbff'/%3E%3Cpath d='M7.25 9.5 11 13.25 14.75 9.5' fill='none' stroke='%23155dfb' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 .select-options {
@@ -507,7 +506,7 @@
     border: 1px solid var(--color-border-button-default);
     border-radius: var(--radius-2xl);
     box-shadow: var(--shadow-md);
-    padding: 4px;
+    padding: 6px;
     max-height: 220px;
     overflow-y: auto;
     z-index: 100;
@@ -519,12 +518,15 @@
 }
 
 .select-option {
-    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    padding: 8px 12px;
     font: var(--type-body-medium);
+    line-height: 1.35;
     color: var(--color-text-secondary);
     border-radius: var(--radius-2lg);
     cursor: pointer;
-    transition: all 0.2s;
+    transition: background-color 0.15s, color 0.15s;
 }
 
 .select-option:hover {
@@ -615,7 +617,10 @@
    此处不再维护自定义的汉堡按钮 / 遮罩 / 抽屉规则。 */
 
 
-.timeout-filters select,
+.timeout-filters select {
+    min-width: 160px;
+}
+
 .timeout-filters input[type="date"],
 .timeout-filters input[type="text"],
 .timeout-filters input[type="search"],
@@ -623,7 +628,10 @@
 #store-q {
     height: 36px;
     padding: 0 12px;
-    font: var(--type-body);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: normal;
+    vertical-align: middle;
     border: 1px solid var(--color-border-button-default);
     border-radius: var(--radius-2lg);
     background-color: var(--color-background-primary-default);
