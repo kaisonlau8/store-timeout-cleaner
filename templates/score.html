@@ -37,7 +37,6 @@
         <header class="ant-page-header">
             <div class="ant-page-header-heading">
                 <h1>门店超时评分</h1>
-                <div class="ant-page-header-sub">按选定日期重算收缩率。默认本月 1 日至今天（北京时间）。</div>
             </div>
             <div class="ant-page-header-actions score-actions">
                 <a class="export-link" href="/api/score/export.csv?start={{ report.start }}&amp;end={{ report.end }}{% if report.theater %}&amp;theater={{ report.theater|urlencode }}{% endif %}{% if report.q %}&amp;q={{ report.q|urlencode }}{% endif %}"><svg class="ai" aria-hidden="true"><use href="#i-download"/></svg>导出 CSV</a>
@@ -124,7 +123,7 @@
                             <td>{{ row.remark or '—' }}</td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="11" style="text-align:center" class="cl-muted">{% if report.filtered %}当前筛选没有门店{% else %}暂无门店。请先从 SCRM 同步客户群，并导入超时 Excel。{% endif %}</td></tr>
+                        <tr><td colspan="11" style="text-align:center" class="cl-muted">{% if report.filtered %}当前筛选没有门店{% else %}暂无门店评分数据{% endif %}</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>

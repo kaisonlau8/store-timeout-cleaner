@@ -26,19 +26,20 @@
         <a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='brand/logo-blue.png') }}" srcset="{{ url_for('static', filename='brand/logo-blue@2x.png') }} 2x" alt="猛士" height="28">超时机器人统计</a>
         {% set nav_active = 'timeout' %}
         {% include '_nav.html' %}
-        <span class="cl-meta" id="updated-at">会话存档自动计算</span>
+        <span class="cl-meta" id="updated-at">自动统计</span>
     </div></header>
     <div class="container">
         <header class="ant-page-header">
             <div class="ant-page-header-heading">
                 <h1>超时提醒统计</h1>
-                <div class="ant-page-header-sub">会话存档自动计算 · 与拉群同步同时更新（每天 00:00 / 12:00）</div>
             </div>
         </header>
 
+        {% if is_admin %}
         <div class="ant-alert ant-alert-info source-alert">
-            <span class="ant-alert-content">超时由会话存档按规则自动计算（不再导入 Excel），每条客户消息先过规则过滤，再经 DeepSeek 复核，剔除的不计入。{% if is_admin %}<a href="/admin/rules">管理计算规则</a>{% endif %}</span>
+            <span class="ant-alert-content">超时数据按配置规则自动统计，已过滤非有效客户消息。<a href="/admin/rules">管理计算规则</a></span>
         </div>
+        {% endif %}
 
         <div class="month-selector timeout-filters list-filters">
             <div class="selector-group">
@@ -77,7 +78,7 @@
 
         <div class="chart-card">
             <h3>超时提醒趋势</h3>
-            <p class="chart-hint">实线为计入超时的客户消息数；虚线为各规则触发次数。数据由会话存档自动计算，已剔除不计入的消息。</p>
+            <p class="chart-hint">实线为有效超时消息数，虚线为各规则触发次数。</p>
             <div class="chart-wrap">
                 <canvas id="timeout-chart"></canvas>
             </div>

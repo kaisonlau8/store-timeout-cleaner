@@ -59,7 +59,7 @@
             <div class="ant-empty">
                 <div class="ant-empty-image"><svg class="ai" aria-hidden="true"><use href="#i-inbox"/></svg></div>
                 <h2 class="ant-empty-title">没有这个群</h2>
-                <p class="ant-empty-desc">本地群数据和历史超时记录里都没有这个群，可能尚未同步或群 ID 有误。</p>
+                <p class="ant-empty-desc">未找到该客户群记录，可能尚未同步或群 ID 有误。</p>
                 <p><a class="store-link" href="/">返回拉群覆盖<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a></p>
             </div>
         </div>
@@ -156,7 +156,7 @@
         </div>
 
         <div class="store-table-wrapper ds-collapse" id="group-members" data-ds-title="群成员" data-ds-count="—" data-room-id="{{ info.room_id }}">
-            <p class="cl-muted" data-members-hint>展开后加载群成员（实时取自 SCRM，缓存 10 分钟）。</p>
+            <p class="cl-muted" data-members-hint>展开后加载群成员。</p>
             <div data-members-body></div>
         </div>
 {% endif %}

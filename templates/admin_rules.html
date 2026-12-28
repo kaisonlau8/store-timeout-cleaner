@@ -23,7 +23,7 @@
         <header class="ant-page-header" data-ds-back="/timeout" data-ds-back-label="超时提醒">
             <div class="ant-page-header-heading">
                 <h1>超时计算规则</h1>
-                <div class="ant-page-header-sub">本地计算口径，不写回 SCRM，不影响管家真实的超时提醒。改规则后按生效日起自动重算。</div>
+                <div class="ant-page-header-sub">仅用于统计计算，不影响客户群实时提醒；修改规则后自生效日起自动重算。</div>
             </div>
             <div class="ant-page-header-actions rules-actions">
                 <button type="button" class="ant-btn" id="btn-recompute"><svg class="ai" aria-hidden="true"><use href="#i-reload"/></svg><span data-btn-label>全部重算</span></button>
@@ -47,7 +47,7 @@
                     <tbody><tr><td colspan="8" class="cl-muted" style="text-align:center">加载中</td></tr></tbody>
                 </table>
             </div>
-            <p class="chart-hint">客户在规则时段内发言，且截止时刻（也须在时段内）之前同群没有企业成员回复，即记一次超时。同一条消息命中多条规则只算一条消息。每条超时再经过规则过滤（重复、话术、寒暄/表情、仅@、30 分钟连发）和 DeepSeek 复核，剔除的不计入评分。</p>
+            <p class="chart-hint">客户在规则时段内发言，且截止时刻（须在时段内）前同群无企业成员回复，记一次超时。同一消息命中多条规则只计一次，经规则过滤及智能复核后，剔除项不计入评分。</p>
         </div>
 
         <div class="stat-block" id="last-run-block" hidden>
