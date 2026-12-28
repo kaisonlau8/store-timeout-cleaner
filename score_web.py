@@ -8,6 +8,7 @@ from urllib.parse import quote
 from flask import Flask, Response, jsonify, render_template, request
 
 from coverage_query import theater_href
+import groups_client
 from list_filters import row_visible
 from score_export import stores_to_csv, stores_to_xlsx
 from score_llm import llm_configured, maybe_autostart_review, review_status, start_review_job
@@ -20,14 +21,22 @@ def _db_path(root: str) -> str:
     return os.environ.get("CLEANER_DB_PATH") or os.path.join(root, "timeout.db")
 
 
-def _view_report(report: dict, theater: str | None, query: str | None) -> dict:
-    """只筛列表，不重算分档。战区选项来自评分行上的 theater（chat_store 多数票）。"""
+def _view_report(
+    report: dict,
+    theater: str | None,
+    query: str | None,
+    segment: str | None = None,
+) -> dict:
+    """只筛列表，不重算分档。售后区域选项来自评分行上的 theater（chat_store 多数票）。"""
     theater = (theater or "").strip()
     query = (query or "").strip()
+    segment = (segment or "").strip()
     stores = list(report.get("stores") or [])
     theaters = sorted({(row.get("theater") or "").strip() for row in stores if (row.get("theater") or "").strip()})
     if theater and theater not in theaters:
         theaters = sorted(set(theaters) | {theater})
+    segments = [s for s in groups_client.list_segments() if s.get("slug") != "all-active"]
+    segment_stores = groups_client.segment_store_names(segment) if segment else None
     shown = [
         row
         for row in stores
@@ -36,13 +45,16 @@ def _view_report(report: dict, theater: str | None, query: str | None) -> dict:
             theater,
             query,
         )
+        and (segment_stores is None or (row.get("name") or "") in segment_stores)
     ]
     view = dict(report)
     view["stores"] = shown
     view["theaters"] = theaters
     view["theater"] = theater
+    view["segment"] = segment
+    view["segments"] = segments
     view["q"] = query
-    view["filtered"] = bool(theater or query)
+    view["filtered"] = bool(theater or query or segment)
     view["matched"] = len(shown)
     return view
 
@@ -79,7 +91,12 @@ def register_score(app: Flask, root: str) -> None:
         report = _with_auto_review(
             root, start, end, lambda: build_report(root, start, end, db_path=db_path)
         )
-        report = _view_report(report, request.args.get("theater"), request.args.get("q"))
+        report = _view_report(
+            report,
+            request.args.get("theater") or request.args.get("region"),
+            request.args.get("q"),
+            request.args.get("segment"),
+        )
         return render_template("score.html", report=report)
 
     @app.route("/score/store")
@@ -108,8 +125,9 @@ def register_score(app: Flask, root: str) -> None:
         start, end = parse_range(request.args.get("start"), request.args.get("end"))
         report = _view_report(
             build_report(root, start, end, db_path=_db_path(root)),
-            request.args.get("theater"),
+            request.args.get("theater") or request.args.get("region"),
             request.args.get("q"),
+            request.args.get("segment"),
         )
         filename = f"门店超时评分_{report['start']}_{report['end']}.csv"
         return Response(
@@ -123,8 +141,9 @@ def register_score(app: Flask, root: str) -> None:
         start, end = parse_range(request.args.get("start"), request.args.get("end"))
         report = _view_report(
             build_report(root, start, end, db_path=_db_path(root)),
-            request.args.get("theater"),
+            request.args.get("theater") or request.args.get("region"),
             request.args.get("q"),
+            request.args.get("segment"),
         )
         filename = f"门店超时评分_{report['start']}_{report['end']}.xlsx"
         return Response(

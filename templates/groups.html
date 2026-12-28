@@ -43,9 +43,9 @@
                     <input type="search" id="list-q" placeholder="群名或群 ID" autocomplete="off">
                 </div>
                 <div class="selector-group">
-                    <label for="list-theater-select">战区</label>
+                    <label for="list-theater-select">售后区域</label>
                     <select id="list-theater-select">
-                        <option value="">全部战区</option>
+                        <option value="">全部售后区域</option>
                     </select>
                 </div>
                 <div class="selector-group">
@@ -72,7 +72,7 @@
                         <tr>
                             <th data-card-title>群名</th>
                             <th>门店</th>
-                            <th>战区</th>
+                            <th>售后区域</th>
                             <th>机器人</th>
                             <th>群主</th>
                             <th>群人数</th>
@@ -105,9 +105,9 @@
                     <input type="text" id="keyword-input" value="X700-VIP" placeholder="输入群名关键字" autocomplete="off">
                 </div>
                 <div class="selector-group">
-                    <label for="theater-select">战区</label>
+                    <label for="theater-select">售后区域</label>
                     <select id="theater-select">
-                        <option value="">全部战区</option>
+                        <option value="">全部售后区域</option>
                     </select>
                 </div>
                 <div class="selector-group">
@@ -119,7 +119,7 @@
                     <label class="ant-checkbox robot-checkbox"><input type="checkbox" id="robot-only">仅已拉机器人群</label>
                 </div>
                 <button class="filter-btn" id="query-btn" type="button"><svg class="ai" aria-hidden="true"><use href="#i-search"/></svg>查询</button>
-                <a class="export-link groups-export" id="export-btn" href="/api/groups/keyword/export" title="导出 Excel（汇总 / 按战区 / 按门店 / 未归店群 / 群明细）"><svg class="ai" aria-hidden="true"><use href="#i-file-excel"/></svg>导出 Excel</a>
+                <a class="export-link groups-export" id="export-btn" href="/api/groups/keyword/export" title="导出 Excel（汇总 / 按售后区域 / 按门店 / 未归店群 / 群明细）"><svg class="ai" aria-hidden="true"><use href="#i-file-excel"/></svg>导出 Excel</a>
             </div>
 
             <p class="error-msg" id="groups-error" hidden></p>
@@ -129,19 +129,19 @@
 
                 <div class="stats-grid groups-tables">
                     <div class="stat-block">
-                        <div class="table-head"><h3>按战区</h3><span class="chart-hint table-hint">点击行可按该战区筛选</span></div>
+                        <div class="table-head"><h3>按售后区域</h3><span class="chart-hint table-hint">点击行可按该售后区域筛选</span></div>
                         <div class="store-table-wrapper">
                             <table class="store-table" id="theater-table" data-ds-primary>
-                                <thead><tr><th data-card-title>战区</th><th>群数</th><th>门店数</th></tr></thead>
+                                <thead><tr><th data-card-title>售后区域</th><th>群数</th><th>门店数</th></tr></thead>
                                 <tbody></tbody>
                             </table>
                         </div>
                     </div>
                     <div class="stat-block">
-                        <div class="table-head"><h3>按门店</h3><span class="chart-hint table-hint">点击战区可筛选</span></div>
+                        <div class="table-head"><h3>按门店</h3><span class="chart-hint table-hint">点击售后区域可筛选</span></div>
                         <div class="store-table-wrapper">
                             <table class="store-table" id="store-table" data-ds-primary>
-                                <thead><tr><th>排名</th><th data-card-title>门店</th><th>战区</th><th>群数</th><th>已拉机器人</th></tr></thead>
+                                <thead><tr><th>排名</th><th data-card-title>门店</th><th>售后区域</th><th>群数</th><th>已拉机器人</th></tr></thead>
                                 <tbody></tbody>
                             </table>
                         </div>
@@ -149,7 +149,7 @@
                 </div>
 
                 <div class="stat-block groups-unmatched">
-                    <div class="table-head"><h3>未归店群</h3><span class="chart-hint table-hint">群主部门缺门店或战区，无法归店</span></div>
+                    <div class="table-head"><h3>未归店群</h3><span class="chart-hint table-hint">群主部门缺门店或售后区域，无法归店</span></div>
                     <div class="store-table-wrapper">
                         <table class="store-table" id="unmatched-table">
                             <thead><tr><th data-card-title>群名</th><th>是否已拉机器人</th></tr></thead>
@@ -171,8 +171,8 @@
     {% include '_footer.html' %}
     <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=2"></script>
     <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=7"></script>
-    <script src="{{ url_for('static', filename='js/groups.js') }}?v=8"></script>
-    <script src="{{ url_for('static', filename='js/groups-list.js') }}?v=6"></script>
+    <script src="{{ url_for('static', filename='js/groups.js') }}?v=9"></script>
+    <script src="{{ url_for('static', filename='js/groups-list.js') }}?v=7"></script>
     <script>{{ ds_cards()|safe }}</script>
 </body>
 </html>

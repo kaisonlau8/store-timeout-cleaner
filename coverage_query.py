@@ -8,6 +8,7 @@ from typing import Any
 from urllib.parse import quote, urlencode
 
 from group_keyword import list_theaters, open_ro
+import groups_client
 from list_filters import row_visible
 
 
@@ -41,10 +42,13 @@ def load_directory(db_path: str) -> list[dict[str, Any]]:
             theater = (row["theater"] or "").strip()
             if theater:
                 item["theaters"][theater] = item["theaters"].get(theater, 0) + 1
+        code_by_name = groups_client.canonical_store_codes_by_name()
         rows: list[dict[str, Any]] = []
         for item in stats.values():
             theaters = item.pop("theaters")
             item["theater"] = max(theaters, key=theaters.get) if theaters else ""
+            if not item["code"] and item["name"] in code_by_name:
+                item["code"] = code_by_name[item["name"]]
             rows.append(item)
         rows.sort(key=lambda r: (-r["group_count"], -r["robot_group_count"], r["name"]))
         return rows
@@ -138,13 +142,25 @@ def _pack(rows: list[dict]) -> dict[str, Any]:
     }
 
 
-def _filter(rows: list[dict], theater: str, query: str) -> list[dict]:
-    return [row for row in rows if row_visible(row, theater, query)]
+def _filter(rows: list[dict], theater: str, query: str, segment_stores: set[str] | None = None) -> list[dict]:
+    return [
+        row
+        for row in rows
+        if row_visible(row, theater, query)
+        and (segment_stores is None or (row.get("name") or "") in segment_stores)
+    ]
 
 
-def build_coverage_view(data: dict | None, theater: str, query: str, db_path: str) -> dict[str, Any]:
+def build_coverage_view(
+    data: dict | None,
+    theater: str,
+    query: str,
+    db_path: str,
+    segment: str = "",
+) -> dict[str, Any]:
     theater = (theater or "").strip()
     query = (query or "").strip()
+    segment = (segment or "").strip()
     directory = load_directory(db_path)
     by_name = {row["name"]: row for row in directory}
     store_meta = {
@@ -158,6 +174,9 @@ def build_coverage_view(data: dict | None, theater: str, query: str, db_path: st
     if theater and theater not in theaters:
         theaters = sorted(set(theaters) | {theater})
 
+    segments = [s for s in groups_client.list_segments() if s.get("slug") != "all-active"]
+    segment_stores = groups_client.segment_store_names(segment) if segment else None
+
     stats = (data or {}).get("stats") or {}
     national_block = stats.get("national") or {}
     after_block = stats.get("after_may1") or {}
@@ -170,6 +189,7 @@ def build_coverage_view(data: dict | None, theater: str, query: str, db_path: st
             ),
             theater,
             query,
+            segment_stores,
         )
     )
     after = _pack(
@@ -181,27 +201,42 @@ def build_coverage_view(data: dict | None, theater: str, query: str, db_path: st
             ),
             theater,
             query,
+            segment_stores,
         )
     )
-    qs_pairs = [(key, value) for key, value in (("theater", theater), ("q", query)) if value]
+    qs_pairs = [
+        (key, value)
+        for key, value in (("theater", theater), ("segment", segment), ("q", query))
+        if value
+    ]
     return {
         "theater": theater,
+        "segment": segment,
+        "segments": segments,
         "q": query,
         "theaters": theaters,
         "store_meta": store_meta,
-        "list_filter": {"theater": theater, "q": query},
+        "list_filter": {"theater": theater, "segment": segment, "q": query},
         "qs": urlencode(qs_pairs),
         "national": national,
         "after_may1": after,
     }
 
 
-def allowed_store_names(data: dict | None, theater: str, query: str, db_path: str) -> set[str] | None:
+def allowed_store_names(
+    data: dict | None,
+    theater: str,
+    query: str,
+    db_path: str,
+    segment: str = "",
+) -> set[str] | None:
     """无筛选时返回 None（不过滤）。有筛选时返回允许导出的店名。"""
     theater = (theater or "").strip()
     query = (query or "").strip()
-    if not theater and not query:
+    segment = (segment or "").strip()
+    if not theater and not query and not segment:
         return None
+    segment_stores = groups_client.segment_store_names(segment) if segment else None
     directory = load_directory(db_path)
     by_name = {row["name"]: row for row in directory}
     names = set(by_name) | collect_store_names(data)
@@ -213,7 +248,7 @@ def allowed_store_names(data: dict | None, theater: str, query: str, db_path: st
             "code": info.get("code") or "",
             "theater": info.get("theater") or "",
         }
-        if row_visible(row, theater, query):
+        if row_visible(row, theater, query) and (segment_stores is None or name in segment_stores):
             allowed.add(name)
     return allowed
 

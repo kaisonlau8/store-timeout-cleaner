@@ -47,20 +47,31 @@
 
         <form class="month-selector timeout-filters list-filters" method="get" action="/score">
             {% for key, value in request.args.items() %}
-            {% if key not in ['start', 'end', 'theater', 'q'] %}
+            {% if key not in ['start', 'end', 'theater', 'region', 'segment', 'q'] %}
             <input type="hidden" name="{{ key }}" value="{{ value }}">
             {% endif %}
             {% endfor %}
             {{ picker(report.start, report.end) }}
             <div class="selector-group">
-                <label for="theater-select">战区</label>
+                <label for="theater-select">售后区域</label>
                 <select id="theater-select" name="theater">
-                    <option value="">全部战区</option>
+                    <option value="">全部售后区域</option>
                     {% for name in report.theaters %}
                     <option value="{{ name }}" {% if name == report.theater %}selected{% endif %}>{{ name }}</option>
                     {% endfor %}
                 </select>
             </div>
+            {% if report.segments %}
+            <div class="selector-group">
+                <label for="segment-select">门店分群</label>
+                <select id="segment-select" name="segment">
+                    <option value="">全部分群</option>
+                    {% for seg in report.segments %}
+                    <option value="{{ seg.slug }}" {% if seg.slug == report.segment %}selected{% endif %}>{{ seg.name }}（{{ seg.store_count }}）</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
             <div class="selector-group">
                 <label for="store-q">门店</label>
                 <input id="store-q" name="q" type="search" value="{{ report.q }}" placeholder="门店名称或编码" autocomplete="off">
@@ -84,7 +95,7 @@
             <span class="ds-nowrap">参与排名 {{ report.ranked }} 家。</span><span class="ds-nowrap">未归店超时 {{ report.unmatched }} 条。</span>
         </p>
         {% if report.filtered %}
-        <p class="score-note ds-text-pretty">当前筛选 {{ report.matched }} 家（战区 {{ report.theater or '全部' }}{% if report.q %}，门店「{{ report.q }}」{% endif %}）。分档仍按全部参与排名门店计算。</p>
+        <p class="score-note ds-text-pretty">当前筛选 {{ report.matched }} 家（售后区域 {{ report.theater or '全部' }}{% if report.segment %}，分群 {{ report.segment }}{% endif %}{% if report.q %}，门店「{{ report.q }}」{% endif %}）。分档仍按全部参与排名门店计算。</p>
         {% endif %}
         {% if report.missing_message %}
         <p class="score-note ds-text-pretty">有 {{ report.missing_message }} 条超时对不上消息正文，话术、寒暄和仅 @ 规则已跳过，仍会做重复触发和 30 分钟合并。</p>
@@ -99,7 +110,7 @@
                         <tr>
                             <th data-card-title>门店名称</th>
                             <th>门店编码</th>
-                            <th>战区</th>
+                            <th>售后区域</th>
                             <th class="num">机器人群数</th>
                             <th class="num">原始超时</th>
                             <th class="num">有效超时</th>

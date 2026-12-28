@@ -33,6 +33,7 @@ from group_keyword import (
     query_keyword_groups,
 )
 from group_query import group_events, group_info, local_context
+import groups_client
 from scrm_client import ScrmError
 from scrm_sync import sync_from_scrm
 from score_query import build_theater_report
@@ -368,14 +369,21 @@ def index():
     if data is not None:
         coverage = build_coverage_view(
             data,
-            request.args.get("theater") or "",
+            request.args.get("theater") or request.args.get("region") or "",
             request.args.get("q") or "",
             _db_path(),
+            segment=request.args.get("segment") or "",
         )
     return render_template("index.html", has_data=data is not None, data=data, coverage=coverage)
 
 
+@app.route("/api/segments")
+def api_segments():
+    return jsonify({"segments": groups_client.list_segments()})
+
+
 @app.route("/theater/<theater>")
+@app.route("/region/<theater>")
 def theater_page(theater):
     start, end = g.date_range
     db_path = _db_path()
@@ -512,9 +520,10 @@ def _export_allowed(data):
         return None
     return allowed_store_names(
         data,
-        request.args.get("theater") or "",
+        request.args.get("theater") or request.args.get("region") or "",
         request.args.get("q") or "",
         _db_path(),
+        segment=request.args.get("segment") or "",
     )
 
 
@@ -945,7 +954,7 @@ def timeout_export_csv():
     rules = payload.get("totals", {}).get("rules") or []
     output = io.StringIO()
     writer = csv.writer(output)
-    header = ["排名", "门店", "战区", "计入消息数", "触发群数", "规则触发次数"]
+    header = ["排名", "门店", "售后区域", "计入消息数", "触发群数", "规则触发次数"]
     for rule in rules:
         header.append((rule.get("rule_name") or rule.get("rule_id")) + "次数")
     writer.writerow(header)
@@ -1057,7 +1066,7 @@ def api_groups_list_export():
     ws.freeze_panes = "A2"
     for idx, width in enumerate([60, 38, 34, 18, 20, 18, 10, 30], 1):
         ws.column_dimensions[get_column_letter(idx)].width = width
-    ws.append(["群名称", "群 ID", "店名", "战区", "是否拉了机器人", "群主", "群人数", "创建时间"])
+    ws.append(["群名称", "群 ID", "店名", "售后区域", "是否拉了机器人", "群主", "群人数", "创建时间"])
     for row in payload["rows"]:
         values = [
             row["group_name"], row["room_id"], row["store"], row["theater"],
@@ -1117,7 +1126,7 @@ def api_groups_keyword_export():
     ws.title = "汇总"
     summary_rows = [
         ("关键字", payload["keyword"]),
-        ("战区筛选", payload.get("theater") or "全部"),
+        ("售后区域筛选", payload.get("theater") or "全部"),
         ("门店筛选", payload.get("q") or "全部"),
         ("仅已拉机器人群", "是" if payload.get("only_robot") else "否"),
         ("匹配群总数", payload["total"]),
@@ -1132,14 +1141,14 @@ def api_groups_keyword_export():
     ws.column_dimensions["B"].width = 44
 
     sheet_rows(
-        "按战区",
-        ["战区", "群数", "门店数"],
+        "按售后区域",
+        ["售后区域", "群数", "门店数"],
         [(r["theater"], r["group_count"], r["store_count"]) for r in payload["by_theater"]],
         widths=[20, 10, 10],
     )
     sheet_rows(
         "按门店",
-        ["排名", "门店", "战区", "群数", "已拉机器人"],
+        ["排名", "门店", "售后区域", "群数", "已拉机器人"],
         [
             (idx, r["store"], r["theater"], r["group_count"], r["robot_count"])
             for idx, r in enumerate(payload["by_store"], 1)
@@ -1154,7 +1163,7 @@ def api_groups_keyword_export():
     )
     sheet_rows(
         "群明细",
-        ["序号", "群名", "门店", "战区", "是否已拉机器人"],
+        ["序号", "群名", "门店", "售后区域", "是否已拉机器人"],
         [
             (idx, r["group_name"], r["store"], r["theater"], "是" if r["in_robot"] else "否")
             for idx, r in enumerate(payload["groups"], 1)

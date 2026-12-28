@@ -186,12 +186,12 @@ class GroupsApiTests(unittest.TestCase):
         self.assertIn("spreadsheetml", resp.headers["Content-Type"])
         self.assertIn("filename*=UTF-8''", resp.headers["Content-Disposition"])
         wb = load_workbook(io.BytesIO(resp.data))
-        self.assertEqual(wb.sheetnames, ["汇总", "按战区", "按门店", "未归店群", "群明细"])
+        self.assertEqual(wb.sheetnames, ["汇总", "按售后区域", "按门店", "未归店群", "群明细"])
         summary = {row[0]: row[1] for row in wb["汇总"].iter_rows(values_only=True)}
         self.assertEqual(summary["匹配群总数"], 6)
         self.assertEqual(summary["涉及门店数"], 3)
         store_rows = list(wb["按门店"].iter_rows(values_only=True))
-        self.assertEqual(store_rows[0], ("排名", "门店", "战区", "群数", "已拉机器人"))
+        self.assertEqual(store_rows[0], ("排名", "门店", "售后区域", "群数", "已拉机器人"))
         self.assertEqual(store_rows[1][1], "猛士汽车上海门店")
         detail_rows = list(wb["群明细"].iter_rows(values_only=True))
         self.assertEqual(len(detail_rows), 7)  # 表头 + 6 行

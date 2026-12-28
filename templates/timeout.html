@@ -37,9 +37,9 @@
 
         <div class="month-selector timeout-filters list-filters">
             <div class="selector-group">
-                <label for="theater-select">战区</label>
+                <label for="theater-select">售后区域</label>
                 <select id="theater-select">
-                    <option value="">全国 / 全部战区</option>
+                    <option value="">全国 / 全部售后区域</option>
                 </select>
             </div>
             <div class="selector-group">
@@ -105,7 +105,7 @@
     </div>
     {% include '_footer.html' %}
     <script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/timeout.js') }}?v=14"></script>
+    <script src="{{ url_for('static', filename='js/timeout.js') }}?v=15"></script>
     <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=7"></script>
     <script>{{ ds_cards()|safe }}</script>
 </body>

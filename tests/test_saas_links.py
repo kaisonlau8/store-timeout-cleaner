@@ -585,12 +585,12 @@ def test_static_asset_cache_versions_are_consistent():
         "admin-rules.css": "6",
         "stc-detail.css": "5",
         "stc-detail.js": "7",
-        "groups.js": "8",
+        "groups.js": "9",
         "groups-list.css": "2",
-        "groups-list.js": "6",
+        "groups-list.js": "7",
         "group.js": "3",
         "store-page.js": "1",
-        "timeout.js": "14",
+        "timeout.js": "15",
     }
     templates = list((ROOT / "templates").glob("*.html"))
     for asset, version in expected.items():

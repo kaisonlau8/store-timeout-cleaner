@@ -23,25 +23,39 @@ REPORT_FILENAME_RE = re.compile(r"\d{4}-\d{2}-\d{2}_weekly\.xlsx")
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 METRIC_KEYS = ("new_groups", "robot_rooms_added", "renamed_groups", "updated_groups", "in_robot_updated")
 MIN_TIMEOUT_MINUTES = 30  # 周报主数字只计 timeout_rule.chat_time_out >= 30
-# 简报必须逐条列出的标准战区（含 0）；数据中多出的战区会追加在后。
+# 简报必须逐条列出的标准售后区域（含 0）；数据中多出的区域会追加在后。
 STANDARD_THEATERS = (
-    "武汉特区",
-    "华南战区",
-    "西南战区",
-    "华东战区",
-    "西北战区",
-    "华中战区",
-    "华北战区",
-    "东北战区",
-    "大客户大区",
-    "未归属战区",
+    "华中区",
+    "华南区",
+    "西南区",
+    "华东区",
+    "西北区",
+    "华北区",
+    "未归属区域",
 )
-# 飞书简报不展示、不计入合计的战区（Excel 仍可保留）。
-BRIEF_EXCLUDED_THEATERS = frozenset({"大客户大区", "未归属战区"})
+# 飞书简报不展示、不计入合计的区域（Excel 仍可保留）。
+BRIEF_EXCLUDED_THEATERS = frozenset({"大客户大区", "未归属区域", "未归属战区"})
 BRIEF_THEATERS = tuple(name for name in STANDARD_THEATERS if name not in BRIEF_EXCLUDED_THEATERS)
 THEATER_ALIASES = {
-    "未知": "未归属战区",
-    "未知战区": "未归属战区",
+    "未知": "未归属区域",
+    "未知战区": "未归属区域",
+    "未归属战区": "未归属区域",
+    "武汉特区": "华中区",
+    "华中战区": "华中区",
+    "华中1区": "华中区",
+    "华中2区": "华中区",
+    "华中": "华中区",
+    "华南战区": "华南区",
+    "华南": "华南区",
+    "西南战区": "西南区",
+    "西南": "西南区",
+    "华东战区": "华东区",
+    "华东": "华东区",
+    "西北战区": "西北区",
+    "西北": "西北区",
+    "华北战区": "华北区",
+    "华北": "华北区",
+    "东北战区": "华北区",
 }
 
 
@@ -141,8 +155,8 @@ def build_weekly_report(week_start, chat_store, metrics, timeout_events=None, ti
     new = [dict(row) for row in chat_store if within(row.get("create_time"))]
     new.sort(key=lambda row: (parse_time(row["create_time"]), str(row.get("room_id") or "")))
     theaters = []
-    for name in sorted({str(row.get("theater") or "").strip() or "未归属战区" for row in chat_store}):
-        rows = [row for row in chat_store if (str(row.get("theater") or "").strip() or "未归属战区") == name]
+    for name in sorted({_canon_theater(row.get("theater")) for row in chat_store}):
+        rows = [row for row in chat_store if _canon_theater(row.get("theater")) == name]
         weekly = [row for row in rows if within(row.get("create_time"))]
         theaters.append({"theater": name, **_coverage(rows), "new_groups": len(weekly),
                          "new_robot_groups": sum(_robot(row) for row in weekly),
@@ -177,7 +191,7 @@ def build_weekly_report(week_start, chat_store, metrics, timeout_events=None, ti
         if (sum(row["events"] for row in timeout["by_theater"]) != timeout["events"]
                 or sum(row["valid"] for row in timeout["by_theater"]) != timeout["valid"]
                 or any(not 0 <= row["valid"] <= row["events"] for row in timeout["by_theater"])):
-            raise ValueError("超时汇总总计与战区数据不一致")
+            raise ValueError("超时汇总总计与售后区域数据不一致")
     elif timeout_events is not None:
         counts = {}
         for row in timeout_events:
@@ -185,7 +199,7 @@ def build_weekly_report(week_start, chat_store, metrics, timeout_events=None, ti
                 continue
             if _event_minutes(row) < MIN_TIMEOUT_MINUTES:
                 continue
-            name = str(row.get("theater") or "").strip() or "未归属战区"
+            name = _canon_theater(row.get("theater"))
             item = counts.setdefault(name, {"theater": name, "events": 0, "valid": 0})
             item["events"] += 1
             item["valid"] += not bool(str(row.get("exclude_reason") or "").strip())
@@ -205,7 +219,7 @@ def build_weekly_report(week_start, chat_store, metrics, timeout_events=None, ti
 
 
 def _canon_theater(name):
-    name = str(name or "").strip() or "未归属战区"
+    name = str(name or "").strip() or "未归属区域"
     return THEATER_ALIASES.get(name, name)
 
 
@@ -264,7 +278,7 @@ def render_brief(report, download_url=None):
 
     lines = [
         f"拉群覆盖周报｜{report['week_start']} ~ {report['week_end']}（北京时间）",
-        f"本周新建客户群 {new_n} 个，其中已拉机器人 {robot_n}、未拉 {no_robot_n}。各战区新建情况：",
+        f"本周新建客户群 {new_n} 个，其中已拉机器人 {robot_n}、未拉 {no_robot_n}。各售后区域新建情况：",
     ]
     for name in theater_names:
         row = by_new.get(name) or {}
@@ -284,7 +298,7 @@ def render_brief(report, download_url=None):
                 continue
             valid_lines.append(f"{name}：有效{valid}。")
         if valid_lines:
-            lines.append("各战区有效触发：")
+            lines.append("各售后区域有效触发：")
             lines.extend(valid_lines)
 
     if report["invalid_create_times"]:
@@ -343,11 +357,11 @@ def write_weekly_excel(report, path):
             ws.column_dimensions[column[0].column_letter].width = 24
         return ws
 
-    sheet("本周新建群", ["room_id", "群名", "门店", "战区", "是否已拉机器人", "创建时间", "群主", "人数"], [
+    sheet("本周新建群", ["room_id", "群名", "门店", "售后区域", "是否已拉机器人", "创建时间", "群主", "人数"], [
         [row.get("room_id", ""), row.get("group_name", ""), row.get("store", ""), row.get("theater", ""),
          "是" if _robot(row) else "否", row.get("create_time", ""), row.get("owner_name", ""), row.get("member_count", "")]
         for row in report["new_groups"]])
-    coverage = sheet("战区覆盖", ["战区", "总群", "已拉机器人群", "覆盖率", "本周新建", "本周新建已拉", "本周新建未拉", "有群门店", "已拉机器人门店"], [
+    coverage = sheet("售后区域覆盖", ["售后区域", "总群", "已拉机器人群", "覆盖率", "本周新建", "本周新建已拉", "本周新建未拉", "有群门店", "已拉机器人门店"], [
         [row[key] for key in ("theater", "groups", "robot_groups", "coverage_rate", "new_groups", "new_robot_groups", "new_no_robot_groups", "stores", "robot_stores")]
         for row in report["theaters"]])
     for row in coverage.iter_rows(min_row=2):
@@ -356,7 +370,7 @@ def write_weekly_excel(report, path):
         [row["start"], row["status"], *[row[key] for key in METRIC_KEYS], row["counts"].get("groups"), int(row["status"] != "success")]
         for row in report["sync_runs"]] + [
         ["汇总", "", *[report["sync"][key] for key in METRIC_KEYS], "", report["sync"]["failures"]]])
-    sheet("超时事件", ["战区", "≥30分钟触发", "规则剔除后有效"], [
+    sheet("超时事件", ["售后区域", "≥30分钟触发", "规则剔除后有效"], [
         [row["theater"], row["events"], row["valid"]] for row in (report["timeout"] or {}).get("by_theater", [])])
     sheet("口径说明", ["项目", "说明"], [
         ["周期（北京时间）", f"{report['week_start']} 00:00:00 ~ {report['week_end']} 23:59:59"],

@@ -81,7 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
         theaterSelect.innerHTML = '';
         const opt0 = document.createElement('option');
         opt0.value = '';
-        opt0.textContent = '全部战区';
+        opt0.textContent = '全部售后区域';
         theaterSelect.appendChild(opt0);
         (theaters || []).forEach((name) => {
             const opt = document.createElement('option');
@@ -108,8 +108,8 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         tbody.innerHTML = rows.map((row) =>
-            '<tr class="theater-row" role="button" tabindex="0" data-theater="' + escapeHtml(row.theater) + '" title="点击或按 Enter 按该战区筛选">' +
-            '<td data-label="战区" data-card-title>' + noBreakTail(row.theater) + '</td>' +
+            '<tr class="theater-row" role="button" tabindex="0" data-theater="' + escapeHtml(row.theater) + '" title="点击或按 Enter 按该售后区域筛选">' +
+            '<td data-label="售后区域" data-card-title>' + noBreakTail(row.theater) + '</td>' +
             '<td data-label="群数">' + row.group_count + '</td>' +
             '<td data-label="门店数">' + row.store_count + '</td></tr>'
         ).join('');
@@ -125,8 +125,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         tbody.innerHTML = rows.map((row, idx) => {
             const theater = row.theater
-                ? '<td data-label="战区"><button type="button" class="theater-chip" data-theater="' + escapeHtml(row.theater) + '" title="点击按该战区筛选">' + noBreakTail(row.theater) + '</button></td>'
-                : '<td data-label="战区"><span class="cl-muted">—</span></td>';
+                ? '<td data-label="售后区域"><button type="button" class="theater-chip" data-theater="' + escapeHtml(row.theater) + '" title="点击按该售后区域筛选">' + noBreakTail(row.theater) + '</button></td>'
+                : '<td data-label="售后区域"><span class="cl-muted">—</span></td>';
             const store = row.store
                 ? '<a href="/store/' + encodeURIComponent(row.store) + '">' + noBreakTail(row.store) + '</a>'
                 : escapeHtml(row.store || '');
@@ -174,7 +174,7 @@ document.addEventListener('DOMContentLoaded', () => {
             cardHtml('匹配群总数', data.total, '群名含「' + data.keyword + '」' + (data.theater ? ' · ' + data.theater : '') + (data.q ? ' · 门店「' + data.q + '」' : '')) +
             cardHtml('已拉机器人群数', data.robot_total, '匹配群中已拉超时提醒机器人') +
             cardHtml('涉及门店数', data.matched_store_total, '匹配群按群主部门归店') +
-            cardHtml('未归店群数', data.unmatched_total, '缺门店或战区信息');
+            cardHtml('未归店群数', data.unmatched_total, '缺门店或售后区域信息');
         renderTheaterTable(data);
         renderStoreTable(data);
         renderUnmatchedTable(data);

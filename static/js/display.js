@@ -89,7 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return (
             '<div class="store-table-wrapper">' +
                 '<table class="store-table">' +
-                    '<thead><tr><th>排名</th><th data-card-title>门店名称</th><th>战区</th><th>全量群数</th><th>已拉机器人群数</th></tr></thead>' +
+                    '<thead><tr><th>排名</th><th data-card-title>门店名称</th><th>售后区域</th><th>全量群数</th><th>已拉机器人群数</th></tr></thead>' +
                     '<tbody>' + body + '</tbody>' +
                 '</table>' +
             '</div>'

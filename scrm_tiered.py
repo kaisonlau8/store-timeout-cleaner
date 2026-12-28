@@ -1368,7 +1368,7 @@ def _run_groups_tier(
         existing = {
             row["room_id"]: dict(row)
             for row in conn.execute(
-                "SELECT room_id, store, theater, group_name, create_time, in_robot, "
+                "SELECT room_id, store, raw_store, theater, group_name, create_time, in_robot, "
                 "owner_id, owner_name, owner_dept, member_count FROM chat_store"
             )
         }
@@ -1380,12 +1380,14 @@ def _run_groups_tier(
             if not room_id:
                 continue
             group_name = row.get("group_name") or ""
+            raw_store = row.get("raw_store") if row.get("raw_store") is not None else (row.get("store") or "")
             desired = {
                 "group_name": group_name,
                 "owner_id": row.get("owner_id") or None,
                 "owner_name": row.get("owner") or None,
                 "owner_dept": row.get("dept") or None,
                 "store": row.get("store") or "",
+                "raw_store": raw_store or "",
                 "theater": row.get("theater") or "",
                 "member_count": _int_or_none(row.get("member_count")),
             }
@@ -1393,13 +1395,14 @@ def _run_groups_tier(
                 conn.execute(
                     """
                     INSERT INTO chat_store(
-                      room_id, store, theater, group_name, create_time, in_robot,
+                      room_id, store, raw_store, theater, group_name, create_time, in_robot,
                       owner_id, owner_name, owner_dept, member_count
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         room_id,
                         desired["store"],
+                        desired["raw_store"],
                         desired["theater"],
                         group_name,
                         row.get("create_time") or None,
@@ -1420,7 +1423,7 @@ def _run_groups_tier(
                 old_value = old.get(key)
                 if key in ("owner_id", "owner_name", "owner_dept"):
                     old_value = old_value or None
-                elif key in ("store", "theater", "group_name"):
+                elif key in ("store", "raw_store", "theater", "group_name"):
                     old_value = old_value or ""
                 if old_value != value:
                     changed = True
@@ -1432,7 +1435,7 @@ def _run_groups_tier(
                 """
                 UPDATE chat_store SET
                   group_name = ?, owner_id = ?, owner_name = ?, owner_dept = ?,
-                  store = ?, theater = ?, member_count = ?
+                  store = ?, raw_store = ?, theater = ?, member_count = ?
                 WHERE room_id = ?
                 """,
                 (
@@ -1441,6 +1444,7 @@ def _run_groups_tier(
                     desired["owner_name"],
                     desired["owner_dept"],
                     desired["store"],
+                    desired["raw_store"],
                     desired["theater"],
                     desired["member_count"],
                     room_id,
@@ -1702,11 +1706,12 @@ def _run_members_tier(
                 if not room_id or room_id not in existing:
                     continue
                 if has_users and has_departments:
+                    raw_store = row.get("raw_store") if row.get("raw_store") is not None else (row.get("store") or "")
                     conn.execute(
                         """
                         UPDATE chat_store SET
                           owner_id = ?, owner_name = ?, owner_dept = ?,
-                          store = ?, theater = ?, member_count = ?
+                          store = ?, raw_store = ?, theater = ?, member_count = ?
                         WHERE room_id = ?
                         """,
                         (
@@ -1714,6 +1719,7 @@ def _run_members_tier(
                             row.get("owner") or None,
                             row.get("dept") or None,
                             row.get("store") or "",
+                            raw_store or "",
                             row.get("theater") or "",
                             _int_or_none(row.get("member_count")),
                             room_id,

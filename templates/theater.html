@@ -5,7 +5,7 @@
     {% from '_range_picker.html' import picker with context %}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-    <title>战区详情{% if theater %} · {{ theater }}{% endif %}</title>
+    <title>售后区域详情{% if theater %} · {{ theater }}{% endif %}</title>
     <link rel="icon" href="{{ url_for('static', filename='brand/favicon.ico') }}" sizes="any">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='brand/icon-16.png') }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='brand/icon-32.png') }}">
@@ -40,7 +40,7 @@
     <header class="ant-header"><div class="in">
         <a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='brand/logo-blue.png') }}" srcset="{{ url_for('static', filename='brand/logo-blue@2x.png') }} 2x" alt="猛士" height="28">超时机器人统计</a>
         {% include '_nav.html' %}
-        <span class="cl-meta">战区 › 门店 › 群</span>
+        <span class="cl-meta">售后区域 › 门店 › 群</span>
     </div></header>
     <div class="container">
         <header class="ant-page-header" data-ds-back="{{ back_href }}" data-ds-back-label="拉群覆盖">
@@ -48,9 +48,9 @@
                 <h1>{{ theater }}</h1>
                 <div class="ant-page-header-sub">
                     {% if not_found %}
-                        未知战区 · 没有找到该战区下的门店或客户群
+                        未知售后区域 · 没有找到该售后区域下的门店或客户群
                     {% else %}
-                        战区概况 · {{ start }} ~ {{ end }}
+                        售后区域概况 · {{ start }} ~ {{ end }}
                     {% endif %}
                 </div>
             </div>
@@ -60,8 +60,8 @@
         <div class="no-data">
             <div class="ant-empty">
                 <div class="ant-empty-image"><svg class="ai" aria-hidden="true"><use href="#i-inbox"/></svg></div>
-                <h2 class="ant-empty-title">没有这个战区</h2>
-                <p class="ant-empty-desc">客户群和评分数据里都没有「{{ theater }}」这个战区，可能是名称有误或尚未同步。</p>
+                <h2 class="ant-empty-title">没有这个售后区域</h2>
+                <p class="ant-empty-desc">客户群和评分数据里都没有「{{ theater }}」这个售后区域，可能是名称有误或尚未同步。</p>
                 <p><a class="store-link" href="{{ back_href }}">返回拉群覆盖<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a></p>
             </div>
         </div>
@@ -75,12 +75,12 @@
             <div class="card">
                 <h4>门店数</h4>
                 <div class="big-number">{{ summary.store_count }}</div>
-                <div class="sub-stat">该战区下有客户群的门店</div>
+                <div class="sub-stat">该售后区域下有客户群的门店</div>
             </div>
             <div class="card">
                 <h4>群总数</h4>
                 <div class="big-number">{{ summary.group_count }}</div>
-                <div class="sub-stat">纳入战区归属的客户群</div>
+                <div class="sub-stat">纳入该售后区域归属的客户群</div>
             </div>
             <div class="card">
                 <h4>已拉机器人群数</h4>
@@ -132,7 +132,7 @@
                             <td><a class="store-link" href="/score/store?name={{ row.name|urlencode }}&amp;start={{ start|urlencode }}&amp;end={{ end|urlencode }}&amp;theater={{ theater|urlencode }}">超时评分<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a></td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="6" style="text-align:center" class="cl-muted">该战区暂无可展示的门店</td></tr>
+                        <tr><td colspan="6" style="text-align:center" class="cl-muted">该售后区域暂无可展示的门店</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -157,7 +157,7 @@
                         <td>{% if row.in_robot %}<span class="ant-tag ant-tag-success">已拉机器人</span>{% else %}<span class="ant-tag">未拉</span>{% endif %}</td>
                     </tr>
                     {% else %}
-                    <tr><td colspan="3" class="cl-muted">该战区没有未归店群</td></tr>
+                    <tr><td colspan="3" class="cl-muted">该售后区域没有未归店群</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

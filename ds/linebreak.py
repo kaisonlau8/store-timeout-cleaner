@@ -12,7 +12,7 @@ import re
 
 from markupsafe import Markup, escape
 
-_TAIL_RE = re.compile(r"(零售中心|交付服务中心|用户中心|体验中心|服务中心|专属服务群|服务群|战区)$")
+_TAIL_RE = re.compile(r"(零售中心|交付服务中心|用户中心|体验中心|服务中心|专属服务群|服务群|售后区域|区域|战区)$")
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 

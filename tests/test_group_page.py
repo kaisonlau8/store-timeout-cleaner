@@ -292,7 +292,7 @@ def test_group_page_renders_counts_links_and_empty_state(group_client):
     no_store_html = no_store.get_data(as_text=True)
     assert 'data-ds-back="/"' in no_store_html
     assert 'data-ds-back-label="拉群覆盖"' in no_store_html
-    assert "未归战区" in no_store_html
+    assert "未归属区域" in no_store_html
 
     empty = client.get(f"/group/{ROOM_EMPTY}?start=2026-08-01&end=2026-08-01")
     assert empty.status_code == 200

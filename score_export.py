@@ -9,7 +9,7 @@ from typing import Any
 COLUMNS = (
     ("name", "门店名称"),
     ("code", "门店编码"),
-    ("theater", "战区"),
+    ("theater", "售后区域"),
     ("robot_group_count", "机器人群数"),
     ("raw", "原始超时"),
     ("valid", "有效超时"),

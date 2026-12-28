@@ -87,26 +87,37 @@
 
             <form class="month-selector timeout-filters list-filters" method="get" action="/">
                 {% for key, value in request.args.items() %}
-                {% if key not in ['theater', 'q'] %}
+                {% if key not in ['theater', 'region', 'segment', 'q'] %}
                 <input type="hidden" name="{{ key }}" value="{{ value }}">
                 {% endif %}
                 {% endfor %}
                 <div class="selector-group">
-                    <label for="theater-select">战区</label>
+                    <label for="theater-select">售后区域</label>
                     <select id="theater-select" name="theater">
-                        <option value="">全部战区</option>
+                        <option value="">全部售后区域</option>
                         {% for name in coverage.theaters %}
                         <option value="{{ name }}" {% if name == coverage.theater %}selected{% endif %}>{{ name }}</option>
                         {% endfor %}
                     </select>
                 </div>
+                {% if coverage.segments %}
+                <div class="selector-group">
+                    <label for="segment-select">门店分群</label>
+                    <select id="segment-select" name="segment">
+                        <option value="">全部分群</option>
+                        {% for seg in coverage.segments %}
+                        <option value="{{ seg.slug }}" {% if seg.slug == coverage.segment %}selected{% endif %}>{{ seg.name }}（{{ seg.store_count }}）</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
                 <div class="selector-group">
                     <label for="store-q">门店</label>
                     <input id="store-q" name="q" type="search" value="{{ coverage.q }}" placeholder="门店名称或编码" autocomplete="off">
                 </div>
                 <button class="filter-btn" type="submit">查询</button>
             </form>
-            <p class="chart-hint">战区和门店可同时筛选。战区来自客户群归属。点击门店名称查看尚未拉入机器人的群名。</p>
+            <p class="chart-hint">售后区域、门店分群与门店可同时筛选，标准门店同步自「门店与用户分群」。点击门店名称查看尚未拉入机器人的群名。</p>
 
             {% macro coverage_table(rows, marker) %}
             <div class="store-table-wrapper">
@@ -115,7 +126,7 @@
                         <tr>
                             <th>排名</th>
                             <th data-card-title>门店名称</th>
-                            <th>战区</th>
+                            <th>售后区域</th>
                             <th>全量群数</th>
                             <th>已拉机器人群数</th>
                         </tr>
@@ -260,7 +271,7 @@
     </script>
     {% endif %}
     <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=2"></script>
-    <script src="{{ url_for('static', filename='js/display.js') }}?v=7"></script>
+    <script src="{{ url_for('static', filename='js/display.js') }}?v=8"></script>
     <script>{{ ds_cards()|safe }}</script>
 </body>
 </html>

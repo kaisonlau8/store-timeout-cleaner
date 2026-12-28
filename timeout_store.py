@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS timeout_rule (
 CREATE TABLE IF NOT EXISTS chat_store (
   room_id TEXT PRIMARY KEY,
   store TEXT,
+  raw_store TEXT,
   theater TEXT,
   group_name TEXT,
   create_time TEXT,
@@ -107,6 +108,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _archive_excel(conn)
     group_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_store)")}
     for col, col_type in (
+        ("raw_store", "TEXT"),
         ("create_time", "TEXT"),
         ("owner_id", "TEXT"),
         ("owner_name", "TEXT"),
@@ -196,6 +198,7 @@ def replace_context(
             (
                 room_id,
                 rec.get("store") or "",
+                rec.get("raw_store") if rec.get("raw_store") is not None else (rec.get("store") or ""),
                 rec.get("theater") or "",
                 rec.get("group_name") or "",
                 rec.get("create_time") or None,
@@ -208,8 +211,8 @@ def replace_context(
         )
     conn.executemany(
         "INSERT OR REPLACE INTO chat_store("
-        "room_id, store, theater, group_name, create_time, in_robot, owner_id, owner_name, owner_dept, member_count"
-        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "room_id, store, raw_store, theater, group_name, create_time, in_robot, owner_id, owner_name, owner_dept, member_count"
+        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         rows,
     )
 

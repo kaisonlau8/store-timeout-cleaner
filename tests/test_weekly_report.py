@@ -82,7 +82,7 @@ def test_timeout_and_excel(tmp_path):
     path = wr.write_weekly_excel(report, tmp_path / "test.xlsx")
     book = load_workbook(path)
     try:
-        assert book.sheetnames[:4] == ["本周新建群", "战区覆盖", "同步运行", "超时事件"]
+        assert book.sheetnames[:4] == ["本周新建群", "售后区域覆盖", "同步运行", "超时事件"]
         assert book["本周新建群"]["B2"].data_type == "s"
         assert book["本周新建群"]["B2"].value == "=1+1"
         assert "≥30分钟触发" in [c.value for c in book["超时事件"][1]]
@@ -94,15 +94,15 @@ def test_timeout_and_excel(tmp_path):
     assert "规则剔除后有效" not in brief
     assert "chat_time_out" not in brief
     assert "明细下载" not in brief
-    # 简报战区逐行（不含大客户/未归属）；有效为 0 的战区超时行省略
+    # 简报售后区域逐行（不含大客户/未归属）；有效为 0 的区域超时行省略
     for name in wr.BRIEF_THEATERS:
         assert f"{name}：新建" in brief
-    assert "大客户大区" not in brief and "未归属战区" not in brief
-    assert "华东：新建1（已拉1/未拉0）。" in brief
-    assert "华东：有效2。" in brief
+    assert "大客户大区" not in brief and "未归属区域" not in brief and "未归属战区" not in brief
+    assert "华东区：新建1（已拉1/未拉0）。" in brief
+    assert "华东区：有效2。" in brief
     assert "触发" not in brief or "有效触发" in brief
-    assert "武汉特区：新建0（已拉0/未拉0）。" in brief
-    assert "武汉特区：有效" not in brief  # 0 有效省略
+    assert "华中区：新建0（已拉0/未拉0）。" in brief
+    assert "华中区：有效" not in brief  # 0 有效省略
     card = wr.build_weekly_card(brief, "https://store-timeout-cleaner.41box.com/weekly-reports/test.xlsx")
     assert card["elements"][1]["actions"][0]["tag"] == "button"
     assert card["elements"][1]["actions"][0]["url"].endswith("test.xlsx")

@@ -184,7 +184,7 @@ def test_theater_unknown_and_bad_range(theater_env):
     unknown = client.get("/theater/火星战区", query_string={"start": START, "end": END})
     assert unknown.status_code == 404
     body = unknown.get_data(as_text=True)
-    assert "没有这个战区" in body or "未知战区" in body
+    assert "没有这个售后区域" in body or "未知售后区域" in body
     assert "返回拉群覆盖" in body
 
     bad = client.get(
@@ -242,7 +242,7 @@ def test_theater_links_across_pages(theater_env):
     groups_js = _read("static/js/groups-list.js")
     assert "function theaterHref(name)" in groups_js
     assert "'/theater/' + encodeURIComponent(name)" in groups_js
-    assert 'data-label="战区"' in groups_js
+    assert 'data-label="售后区域"' in groups_js
 
     # 首页按月统计（display.js）也生成战区链接。
     display_js = _read("static/js/display.js")

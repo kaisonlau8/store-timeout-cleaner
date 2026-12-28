@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import groups_client
 from scrm_client import ScrmClient, ScrmError
 
 log = logging.getLogger(__name__)
@@ -148,14 +149,19 @@ def _group_to_row(
         member_count = int(rec.get("count") or 0)
     except (TypeError, ValueError):
         member_count = 0
+    raw_store = extract_store(dept_path)
+    raw_theater = extract_theater(dept_path)
+    room_id = rec.get("chat_id") or ""
+    clean_store, clean_theater = groups_client.resolve_group(room_id, raw_store, raw_theater)
     return {
-        "group_id": rec.get("chat_id") or "",
+        "group_id": room_id,
         "group_name": rec.get("name") or "",
         "owner": user.get("username") or owner_id,
         "owner_id": owner_id,
         "dept": dept_path,
-        "store": extract_store(dept_path),
-        "theater": extract_theater(dept_path),
+        "raw_store": raw_store or "",
+        "store": clean_store,
+        "theater": clean_theater,
         "create_time": create_time.isoformat() if create_time else None,
         "member_count": member_count,
         "customer_count": 0,

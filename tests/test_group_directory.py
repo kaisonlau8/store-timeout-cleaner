@@ -94,7 +94,7 @@ GROUPS = [
     },
 ]
 ROBOT_IDS = ["r1", "r3", "r6"]
-EXPORT_HEADERS = ("群名称", "群 ID", "店名", "战区", "是否拉了机器人", "群主", "群人数", "创建时间")
+EXPORT_HEADERS = ("群名称", "群 ID", "店名", "售后区域", "是否拉了机器人", "群主", "群人数", "创建时间")
 
 
 def _write_data(root: Path) -> Path:
@@ -516,7 +516,7 @@ def test_groups_list_export_matches_query_filters_total_and_content(directory_cl
             "群名称": source["group_name"] or None,
             "群 ID": source["room_id"],
             "店名": source["store"] or None,
-            "战区": source["theater"] or None,
+            "售后区域": source["theater"] or None,
             "是否拉了机器人": "是" if source["in_robot"] else "否",
             "群主": source["owner_name"],
             "群人数": source["member_count"],
@@ -606,7 +606,7 @@ def test_groups_page_has_tabs_list_table_and_management_title(directory_client):
     assert 'id="groups-list-table"' in html and "data-ds-primary" in html
     assert 'class="export-link groups-export" id="groups-list-export" href="/api/groups/list/export"' in html
     assert html.index('id="groups-list-query"') < html.index('id="groups-list-export"') < html.index('id="groups-list-table"')
-    for header in ("群名", "门店", "战区", "机器人", "群主", "群人数", "创建时间"):
+    for header in ("群名", "门店", "售后区域", "机器人", "群主", "群人数", "创建时间"):
         assert "<th" in html and header in html
     assert "js/groups-list.js" in html
     assert "js/antd-feedback.js" in html
@@ -646,8 +646,8 @@ def test_groups_list_responsive_fixes_are_scoped_and_versioned(directory_client)
     client, _, _ = directory_client
     html = client.get("/groups").get_data(as_text=True)
     assert "css/groups-list.css?v=2" in html
-    assert "js/groups-list.js?v=6" in html
-    assert "js/groups.js?v=8" in html
+    assert "js/groups-list.js?v=7" in html
+    assert "js/groups.js?v=9" in html
 
     css = (ROOT / "static" / "css" / "groups-list.css").read_text(encoding="utf-8")
     assert "#groups-list-table-wrap" in css

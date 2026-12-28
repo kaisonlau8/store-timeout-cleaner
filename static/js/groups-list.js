@@ -117,7 +117,7 @@
                 : '<span class="cl-muted">未归店</span>';
             var theaterCell = row.theater
                 ? '<a class="store-link" href="' + theaterHref(row.theater) + '">' + esc(row.theater) + '<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>'
-                : '<span class="cl-muted">未归战区</span>';
+                : '<span class="cl-muted">未归属区域</span>';
             var robotCell = row.in_robot
                 ? '<span class="ant-tag ant-tag-success">已拉机器人</span>'
                 : '<span class="ant-tag">未拉</span>';
@@ -130,7 +130,7 @@
             return '<tr>' +
                 '<td data-label="群名" data-card-title>' + groupCell + '</td>' +
                 '<td data-label="门店">' + storeCell + '</td>' +
-                '<td data-label="战区">' + theaterCell + '</td>' +
+                '<td data-label="售后区域">' + theaterCell + '</td>' +
                 '<td data-label="机器人">' + robotCell + '</td>' +
                 '<td data-label="群主">' + ownerCell + '</td>' +
                 '<td data-label="群人数">' + memberCell + '</td>' +
@@ -165,7 +165,7 @@
             theaterSelect.innerHTML = '';
             var all = document.createElement('option');
             all.value = '';
-            all.textContent = '全部战区';
+            all.textContent = '全部售后区域';
             theaterSelect.appendChild(all);
             var names = (theaters || []).slice();
             // 保留 URL 中的筛选，即使当前数据已不包含该战区。

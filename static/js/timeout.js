@@ -272,7 +272,7 @@
             theaterSel.innerHTML = '';
             const opt0 = document.createElement('option');
             opt0.value = '';
-            opt0.textContent = '全国 / 全部战区';
+            opt0.textContent = '全国 / 全部售后区域';
             theaterSel.appendChild(opt0);
             (meta.theaters || []).forEach((name) => {
                 const opt = document.createElement('option');
@@ -688,7 +688,7 @@
             const rules = (data.totals && data.totals.rules) || [];
             const thead = document.querySelector('#store-table thead');
             const tbody = document.querySelector('#store-table tbody');
-            let head = '<tr><th class="num">排名</th><th data-card-title>门店</th><th>战区</th><th class="num">计入消息</th><th class="num">触发群数</th><th class="num">规则次数</th>';
+            let head = '<tr><th class="num">排名</th><th data-card-title>门店</th><th>售后区域</th><th class="num">计入消息</th><th class="num">触发群数</th><th class="num">规则次数</th>';
             rules.forEach((rule) => {
                 head += '<th class="num"><span class="ds-nowrap">' + escapeHtml(rule.rule_name || rule.rule_id) + '</span>' + ruleHeaderBadges(rule) + '</th>';
             });

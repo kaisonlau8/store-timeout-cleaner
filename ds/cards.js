@@ -45,7 +45,7 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
     });
   }
-  var DS_TAIL_RE = /(零售中心|交付服务中心|用户中心|体验中心|服务中心|专属服务群|服务群|战区)$/;
+  var DS_TAIL_RE = /(零售中心|交付服务中心|用户中心|体验中心|服务中心|专属服务群|服务群|售后区域|区域|战区)$/;
   function dsNoBreakTail(value) {
     var html = dsEscapeHtml(value);
     return DS_TAIL_RE.test(html) ? html.replace(DS_TAIL_RE, '<span class="ds-nowrap">$1</span>') : html;
