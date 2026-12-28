@@ -172,14 +172,21 @@
 }
 
 .tab-btn {
-    padding: 10px 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 18px;
     font: var(--type-body-medium);
+    line-height: 1;
     color: var(--color-text-secondary);
     background: transparent;
     border: none;
     border-radius: var(--radius-2lg);
     cursor: pointer;
     margin-bottom: 4px;
+    white-space: nowrap;
 }
 
 .tab-btn:hover {
@@ -288,14 +295,21 @@
 }
 
 .toggle-btn {
-    padding: 8px 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 16px;
     font: var(--type-body-medium);
+    line-height: 1;
     border: 1px solid var(--color-border-button-default);
     border-radius: var(--radius-2lg);
     background: var(--color-background-primary-default);
     color: var(--color-text-secondary);
     cursor: pointer;
-    transition: all 0.3s;
+    white-space: nowrap;
+    transition: all 0.2s;
 }
 
 .toggle-btn:hover {
@@ -375,11 +389,11 @@
 }
 
 .month-selector {
-    padding: 20px 24px;
+    padding: 18px 22px;
     margin-bottom: 24px;
     display: flex;
-    align-items: center;
-    gap: 16px;
+    align-items: flex-end;
+    gap: 14px 16px;
     flex-wrap: wrap;
 }
 
@@ -396,7 +410,8 @@
 }
 
 .month-selector select {
-    padding: 8px 12px;
+    height: 36px;
+    padding: 0 12px;
     font: var(--type-body);
     border: 1px solid var(--color-border-button-default);
     border-radius: var(--radius-2lg);
@@ -413,15 +428,22 @@
 }
 
 .filter-btn {
-    padding: 10px 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 22px;
     font: var(--type-body-medium);
+    line-height: 1;
     color: var(--color-text-white);
     background: var(--gradient-button-primary-default);
     border: none;
     border-radius: var(--radius-2lg);
     box-shadow: var(--shadow-button-primary);
     cursor: pointer;
-    transition: background 0.3s;
+    white-space: nowrap;
+    transition: background 0.2s;
     align-self: flex-end;
 }
 
@@ -436,8 +458,12 @@
 }
 
 .select-trigger {
-    padding: 8px 32px 8px 14px;
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 32px 0 14px;
     font: var(--type-body);
+    line-height: 1;
     border: 1px solid var(--color-border-button-default);
     border-radius: var(--radius-2lg);
     background: var(--color-background-primary-default);
@@ -445,7 +471,7 @@
     cursor: pointer;
     position: relative;
     user-select: none;
-    transition: border-color 0.3s;
+    transition: border-color 0.2s;
 }
 
 .select-trigger:hover {
@@ -531,10 +557,12 @@
 .export-link {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    padding: 4px 15px;
-    min-height: 32px;
+    padding: 0 15px;
+    height: 36px;
     font: var(--type-body-medium);
+    line-height: 1;
     color: var(--color-text-primary);
     background: var(--color-background-primary-default);
     border: 1px solid var(--color-border-button-default);
@@ -542,6 +570,8 @@
     box-shadow: var(--shadow-xs);
     text-decoration: none;
     cursor: pointer;
+    white-space: nowrap;
+    align-self: flex-end;
     transition: color .2s, border-color .2s;
 }
 
@@ -591,7 +621,8 @@
 .timeout-filters input[type="search"],
 #store-input,
 #store-q {
-    padding: 8px 14px;
+    height: 36px;
+    padding: 0 12px;
     font: var(--type-body);
     border: 1px solid var(--color-border-button-default);
     border-radius: var(--radius-2lg);
@@ -699,8 +730,10 @@
 }
 
 .robot-checkbox {
-    padding: 8px 0;
-    min-height: 39px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+    min-height: 36px;
 }
 
 @media (max-width: 768px) {
