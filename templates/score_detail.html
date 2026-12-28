@@ -123,6 +123,7 @@
         </div>
         {% endif %}
     </div>
+    {% include '_footer.html' %}
     <script>{{ ds_cards()|safe }}</script>
     <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=7"></script>
     <script src="{{ url_for('static', filename='js/score.js') }}?v=4"></script>
