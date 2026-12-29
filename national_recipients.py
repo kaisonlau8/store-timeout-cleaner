@@ -1109,7 +1109,7 @@ def render_national_recipients_panel(store: NationalRecipientStore, *, can_edit:
   </div>
   {manage_btn}
 </section>
-<div class="nr-mask" id="nr-modal" role="dialog" aria-modal="true" aria-labelledby="nr-modal-title">
+<div class="nr-mask nr-modal-backdrop" id="nr-modal" role="dialog" aria-modal="true" aria-labelledby="nr-modal-title">
   <div class="nr-dialog">
     <div class="nr-head">
       <h3 id="nr-modal-title">全国收件人</h3>
@@ -1124,7 +1124,7 @@ def render_national_recipients_panel(store: NationalRecipientStore, *, can_edit:
     </div>
   </div>
 </div>
-<div class="nr-mask" id="nr-del-confirm" role="dialog" aria-modal="true" aria-labelledby="nr-del-title">
+<div class="nr-mask nr-modal-backdrop" id="nr-del-confirm" role="dialog" aria-modal="true" aria-labelledby="nr-del-title">
   <div class="nr-dialog nr-dialog-sm">
     <div class="nr-head">
       <h3 id="nr-del-title">确认移除？</h3>
