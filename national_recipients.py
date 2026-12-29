@@ -168,7 +168,7 @@ def _build_contacts_indexes(contacts_path: str | Path | None = None) -> dict[str
             _register(s.get("service_manager"), role_label="门店售后负责人", region=region, store_name=store_name)
 
     for nr in payload.get("national_recipients") or []:
-        _register(nr, role_label="全国收件人", region="全国", store_name="")
+        _register(nr, role_label="全国收件人", region="", store_name="")
 
     return {
         "by_phone": by_phone,
@@ -461,7 +461,7 @@ class NationalRecipientStore:
                         "name": item["name"],
                         "open_id": item["open_id"],
                         "role_label": "全国收件人",
-                        "region": "全国",
+                        "region": "",
                         "store_name": "",
                     }
                 )

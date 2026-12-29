@@ -76,6 +76,11 @@ def test_national_recipients_auto_seed_and_no_phone_leak(tmp_path):
         ("余飞", "national", "ou_yufei"),
         ("李督导", "national", "ou_sup_1"),
     }
+    staff_opts = store.list_staff_options()
+    yufei_opt = next(x for x in staff_opts if x["name"] == "余飞")
+    assert yufei_opt["role_label"] == "全国收件人"
+    assert yufei_opt["region"] == ""
+    assert yufei_opt["store_name"] == ""
 
 
 def test_national_recipients_crud_api_rbac_and_ui(tmp_path, monkeypatch):
