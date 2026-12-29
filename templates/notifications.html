@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <title>通知管理 · 超时机器人统计</title>
+    <link rel="icon" href="{{ url_for('static', filename='brand/favicon.ico') }}" sizes="any">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
+    <meta name="theme-color" content="#ffffff">
+    <style>{{ ds_css()|safe }}</style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=11">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
+</head>
+<body>
+    {{ ds_sprite()|safe }}
+    {% set nav_active = 'notifications' %}
+    <header class="ant-header"><div class="in">
+        <a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='brand/logo-blue.png') }}" srcset="{{ url_for('static', filename='brand/logo-blue@2x.png') }} 2x" alt="猛士" height="28">超时机器人统计</a>
+        {% include '_nav.html' %}
+    </div></header>
+    <div class="container" data-ds-back="/" data-ds-back-label="拉群覆盖">
+        {{ notify_panel_html|safe }}
+    </div>
+    {% include '_footer.html' %}
+    <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=2"></script>
+    <script>{{ ds_cards()|safe }}</script>
+</body>
+</html>

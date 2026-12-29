@@ -341,3 +341,67 @@ def test_feishu_client_uses_mocked_transport(monkeypatch):
         fc.send_chat_card("", card)
     with pytest.raises(ValueError):
         fc.send_chat_card("mock-chat", "not-a-card")
+
+
+def test_cleaner_heroclaw_routing_and_notifications_page(tmp_path, monkeypatch, inputs):
+    import io
+    import app as stc_app
+    import feishu_client as fc
+
+    rules_file = tmp_path / "cleaner_rules.json"
+    monkeypatch.setenv("CLEANER_NOTIFY_RULES_FILE", str(rules_file))
+    if stc_app._cleaner_notify_store is not None:
+        monkeypatch.setattr(stc_app._cleaner_notify_store, "path", rules_file)
+
+    client = stc_app.app.test_client()
+    r = client.get("/notifications")
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    assert "通知管理" in html
+    assert "客户群覆盖与超时统计周报推送" in html
+    assert "▼" not in html and "▾" not in html
+
+    r_save = client.post(
+        "/api/notifications/rules",
+        json={
+            "id": "cleaner_weekly_report",
+            "name": "客户群覆盖与超时统计周报推送",
+            "enabled": True,
+            "trigger_type": "weekly_coverage_report",
+            "delivery_mode": "both",
+            "msg_format": "card",
+            "recipient_roles": ["group", "national"],
+            "custom_recipients": ["13800138000"],
+            "group_target": "oc_override_chat",
+            "title_template": "客户群周报（{周期起止}）",
+            "body_template": "新增群：{本周新增群数}",
+            "todo_summary_template": "复核客户群覆盖周报（{周期起止}）",
+        },
+    )
+    assert r_save.status_code == 200
+
+    # 启用 MHERO_HEROCLAW_URL 后，群消息与飞书待办均统一走 HeroClaw 接口
+    monkeypatch.setattr(wr, "send_chat_card", fc.send_chat_card)
+    monkeypatch.setenv("MHERO_HEROCLAW_URL", "http://127.0.0.1:9017")
+    monkeypatch.setenv("MHERO_HEROCLAW_TOKEN", "test-hc-token")
+    sent_payloads = []
+
+    def fake_hc_open(req, timeout=15):
+        url = req.full_url
+        body = json.loads(req.data.decode("utf-8")) if req.data else {}
+        if url.endswith("/api/v1/notify/send"):
+            sent_payloads.append(body)
+            return io.BytesIO(json.dumps({"ok": True, "notify_ok": True, "todo_ok": True, "external_id": f"hc-{len(sent_payloads)}"}).encode())
+        return io.BytesIO(json.dumps({"ok": True}).encode())
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_hc_open)
+    res = wr.run_weekly_report(WEEK, dry_run=False, **inputs)
+    assert not res["skipped"]
+    targets = [(p["channel"], p["sub_type"], p.get("chat_id") or p.get("phone")) for p in sent_payloads]
+    assert ("notify", "chat_card", "oc_override_chat") in targets
+    assert ("both", "interactive", "13800138000") in targets
+
+    # 停用规则时自动跳过发送（除非 force=True）
+    client.post("/api/notifications/rules/cleaner_weekly_report/toggle", json={"enabled": False})
+    res_skip = wr.run_weekly_report("2026-10-12", dry_run=False, **inputs)
+    assert res_skip["skipped"] and res_skip["skip_reason"] == "rule_disabled"

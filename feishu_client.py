@@ -42,9 +42,30 @@ def _tenant_token():
     })["tenant_access_token"]
 
 
+def _heroclaw():
+    try:
+        from mhero_auth.heroclaw import HeroClawClient, is_heroclaw_enabled
+
+        if is_heroclaw_enabled():
+            return HeroClawClient("cleaner")
+    except Exception:
+        return None
+    return None
+
+
 def send_chat_text(chat_id, text):
     if not chat_id or not chat_id.strip():
         raise ValueError("缺少飞书 chat_id")
+    hc = _heroclaw()
+    if hc is not None:
+        resp = hc.send_chat_text(
+            chat_id.strip(),
+            str(text or ""),
+            title=str(text or "")[:80],
+        )
+        if not resp.get("ok"):
+            raise RuntimeError(resp.get("error") or "飞书群消息推送失败")
+        return {"message_id": resp.get("external_id") or resp.get("message_id") or ""}
     return _post("/im/v1/messages?receive_id_type=chat_id", {
         "receive_id": chat_id.strip(), "msg_type": "text",
         "content": json.dumps({"text": text}, ensure_ascii=False),
@@ -57,6 +78,17 @@ def send_chat_card(chat_id, card):
         raise ValueError("缺少飞书 chat_id")
     if not isinstance(card, dict):
         raise ValueError("飞书卡片必须是对象")
+    hc = _heroclaw()
+    if hc is not None:
+        title = ((card.get("header") or {}).get("title") or {}).get("content") or "拉群覆盖周报"
+        resp = hc.send_chat_card(
+            chat_id.strip(),
+            card,
+            title=str(title),
+        )
+        if not resp.get("ok"):
+            raise RuntimeError(resp.get("error") or "飞书群卡片推送失败")
+        return {"message_id": resp.get("external_id") or resp.get("message_id") or ""}
     return _post("/im/v1/messages?receive_id_type=chat_id", {
         "receive_id": chat_id.strip(),
         "msg_type": "interactive",

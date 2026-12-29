@@ -19,5 +19,9 @@ timeout.db-shm
 .env.bak*
 .scrm-net*.lock
 data/weekly_reports/
+data/heroclaw_notify_rules.json
+data/.*.lock
+全量/
+筛选/
 .impeccable/hook.cache.json
 

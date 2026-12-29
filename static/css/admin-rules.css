@@ -15,9 +15,9 @@
 .rule-modal-head h2,.rule-modal-head h3{margin:0;font:var(--type-headline);line-height:1.4}
 .rule-x{display:inline-flex;align-items:center;justify-content:center;border:0;background:none;font-size:18px;line-height:1;width:32px;height:32px;cursor:pointer;color:var(--color-foreground-icon-secondary);border-radius:var(--radius-lg)}
 @media (hover: hover){.rule-x:hover{background:var(--color-background-primary-hover)}}
-.rule-form{display:flex;flex-direction:column;gap:14px;padding:20px 24px 24px}
+.rule-form{display:flex;flex-direction:column;gap:14px;padding:24px}
 .rule-form label{display:flex;flex-direction:column;gap:5px;font:var(--type-body-medium);color:var(--color-text-primary)}
-.rule-form input[type=text],.rule-form input:not([type]),.rule-form input[type=number],.rule-form input[type=time],.rule-form input[type=date]{height:36px;padding:0 12px;border:1px solid var(--color-border-button-default);border-radius:var(--radius-2lg);font-family:var(--font-sans);font-size:var(--text-body);line-height:normal;box-sizing:border-box;width:100%}
+.rule-form input[type=text],.rule-form input:not([type]),.rule-form input[type=number],.rule-form input[type=time],.rule-form input[type=date]{height:36px;padding:7px 12px;border:1px solid var(--color-border-button-default);border-radius:var(--radius-2lg);font-family:var(--font-sans);font-size:var(--text-body);line-height:20px;box-sizing:border-box;width:100%}
 .rule-form input:focus{outline:none;box-shadow:none}
 .rule-form fieldset{border:0;margin:0;padding:0}
 .rule-form legend{font-size:14px;margin-bottom:4px;padding:0}

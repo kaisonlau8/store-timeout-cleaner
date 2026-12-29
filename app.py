@@ -1264,6 +1264,39 @@ def api_groups_keyword_export():
     )
 register_score(app, ROOT)
 
+# --- HeroClaw 统一通知管理（/notifications） ---
+try:
+    from pathlib import Path as _HcPath
+    from mhero_auth.heroclaw import NotifyConfigStore as _HcNotifyStore
+    from mhero_auth.notify_ui import register_flask_notify_routes as _hc_register_routes
+
+    _cleaner_notify_store = _HcNotifyStore(
+        "cleaner",
+        _HcPath(os.environ.get("CLEANER_NOTIFY_RULES_FILE") or os.path.join(ROOT, "data", "heroclaw_notify_rules.json")),
+    )
+
+    def _can_edit_cleaner_notify() -> bool:
+        s = getattr(g, "mhero_session", None)
+        if s is not None:
+            return getattr(s, "role", "") == "admin" or bool(getattr(s, "ga", False))
+        mode = os.environ.get("MHERO_AUTH_CLEANER", os.environ.get("MHERO_AUTH", "off")).strip().lower()
+        return mode in ("", "0", "off", "false")
+
+    _hc_register_routes(
+        app,
+        _cleaner_notify_store,
+        render_page=lambda panel_html: render_template(
+            "notifications.html",
+            notify_panel_html=panel_html,
+            nav_active="notifications",
+        ),
+        can_edit_fn=_can_edit_cleaner_notify,
+        actor_fn=_actor,
+    )
+except Exception:
+    logging.exception("初始化通知管理模块失败")
+    _cleaner_notify_store = None
+
 
 if __name__ == "__main__":
     import argparse

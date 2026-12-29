@@ -499,9 +499,69 @@ def run_weekly_report(week_start=None, *, dry_run=None, force=False, state_path=
             if not protected:
                 record("dry_run")
             return result
+        notify_store = None
+        notify_rule = None
+        rule_configured = False
+        rules_file = Path(os.environ.get("CLEANER_NOTIFY_RULES_FILE") or (ROOT / "data" / "heroclaw_notify_rules.json"))
+        try:
+            from mhero_auth.heroclaw import NotifyConfigStore, is_heroclaw_enabled
+
+            if rules_file.is_file() or is_heroclaw_enabled():
+                notify_store = NotifyConfigStore("cleaner", rules_file)
+                rule_configured = notify_store.has_trigger_configured("weekly_coverage_report")
+                notify_rule = notify_store.primary_rule_for_trigger("weekly_coverage_report")
+        except Exception:
+            notify_store = None
+            notify_rule = None
+        if rule_configured and notify_rule is None and not force:
+            return skipped("rule_disabled")
+
+        target_chat_id = (
+            (str(notify_rule.get("group_target") or "").strip() if notify_rule else "")
+            or cfg["chat_id"]
+        )
+        delivery_mode = (notify_rule.get("delivery_mode") if notify_rule else None) or "notify"
         record("sending")  # 必须先持久化；最终 sent 写失败时保留 sending。
         try:
-            message = send_chat_card(cfg["chat_id"], card)
+            message = {}
+            if delivery_mode in ("notify", "both"):
+                try:
+                    from mhero_auth.heroclaw import heroclaw_context
+                except Exception:
+                    heroclaw_context = None
+                if heroclaw_context is not None:
+                    with heroclaw_context(
+                        rule_id=(notify_rule or {}).get("id", "cleaner_weekly_report"),
+                        scene=(notify_rule or {}).get("name", "客户群覆盖与超时统计周报推送"),
+                        biz_key=f"cleaner-weekly-{week}",
+                    ):
+                        message = send_chat_card(target_chat_id, card)
+                else:
+                    message = send_chat_card(target_chat_id, card)
+            if notify_store is not None and notify_rule and (notify_rule.get("custom_recipients") or []):
+                try:
+                    from mhero_auth.heroclaw import dispatch_rule_to_recipients, is_heroclaw_enabled
+
+                    if is_heroclaw_enabled():
+                        cov = report.get("coverage") or {}
+                        valid_to = int(((report.get("timeout") or {}).get("valid")) or 0)
+                        rule_without_group = {**notify_rule, "group_target": ""}
+                        dispatch_rule_to_recipients(
+                            notify_store,
+                            rule_without_group,
+                            recipients=[],
+                            context={
+                                "周期起止": f"{report['week_start']} ~ {report['week_end']}",
+                                "客户群总数": str(cov.get("groups", 0)),
+                                "覆盖率": f"{float(cov.get('coverage_rate', 0.0)) * 100:.1f}%",
+                                "本周新增群数": str(len(report.get("new_groups") or [])),
+                                "未配机器人群数": str(report.get("new_no_robot_groups", 0)),
+                                "有效超时次数": str(valid_to),
+                            },
+                            biz_key=f"cleaner-weekly-{week}",
+                        )
+                except Exception:
+                    pass
         except Exception:
             if protected:
                 state[week] = previous
