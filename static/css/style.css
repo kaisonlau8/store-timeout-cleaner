@@ -7,11 +7,13 @@
 /* 顶栏右侧 / 表格空行 的次要文字 */
 .cl-meta {
     margin-left: auto;
+    flex: none;
     font: var(--type-body-2);
     color: var(--color-text-secondary);
     white-space: nowrap;
 }
 .cl-muted { color: var(--color-text-secondary); }
+@media (max-width: 1180px) { .cl-meta { display: none; } }
 /* 与导航同一断点（<=860px）：汉堡抽屉出现时顶栏说明文字让位 */
 @media (max-width: 860px) { .cl-meta { display: none; } }
 
@@ -1052,8 +1054,12 @@
 .robot-checkbox {
     display: inline-flex;
     align-items: center;
+    gap: 6px;
     padding: 0;
     min-height: 36px;
+    font: var(--type-body);
+    line-height: 1.4;
+    color: var(--color-text-primary);
 }
 
 @media (max-width: 768px) {
@@ -1124,7 +1130,8 @@
     .groups-filters .filter-btn,
     .groups-filters .export-link,
     .list-filters .filter-btn,
-    .list-filters .ant-btn {
+    .list-filters .ant-btn,
+    .grain-pills .toggle-btn {
         min-height: 44px;
         align-self: center;
     }

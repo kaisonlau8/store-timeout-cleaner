@@ -8,9 +8,9 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=10">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=11">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-rules.css') }}?v=8">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-rules.css') }}?v=9">
 </head>
 <body>
     {{ ds_sprite()|safe }}
@@ -71,8 +71,8 @@
             </div>
             <label>生效日期<input name="effective_from" type="date" required></label>
             <p class="cl-muted rule-tip" id="rule-tip">修改时：生效日之前的历史仍按旧版本计算；生效日早于等于当前版本时直接覆盖当前版本。</p>
-            <label class="rule-check"><input type="checkbox" name="enabled" checked> 启用</label>
-            <label class="rule-check"><input type="checkbox" name="counts_for_kpi" checked> 计入 KPI / 评分（不勾选则只在超时机器人中展示）</label>
+            <label class="ant-checkbox rule-check"><input type="checkbox" name="enabled" checked><span>启用</span></label>
+            <label class="ant-checkbox rule-check"><input type="checkbox" name="counts_for_kpi" checked><span>计入 KPI / 评分（不勾选则只在超时机器人中展示）</span></label>
             <label>备注<input name="note" maxlength="200" placeholder="可选"></label>
             <p class="error-msg" id="rule-error" hidden></p>
             <div class="rule-modal-foot">

@@ -10,7 +10,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=10">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=11">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=6">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/groups-list.css') }}?v=2">
@@ -116,7 +116,7 @@
                 </div>
                 <div class="selector-group">
                     <label>筛选</label>
-                    <label class="ant-checkbox robot-checkbox"><input type="checkbox" id="robot-only">仅已拉机器人群</label>
+                    <label class="ant-checkbox robot-checkbox"><input type="checkbox" id="robot-only"><span>仅已拉机器人群</span></label>
                 </div>
                 <button class="filter-btn" id="query-btn" type="button"><svg class="ai" aria-hidden="true"><use href="#i-search"/></svg>查询</button>
                 <a class="export-link groups-export" id="export-btn" href="/api/groups/keyword/export" title="导出 Excel（汇总 / 按售后区域 / 按门店 / 未归店群 / 群明细）"><svg class="ai" aria-hidden="true"><use href="#i-file-excel"/></svg>导出 Excel</a>
