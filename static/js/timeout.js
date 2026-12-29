@@ -416,7 +416,7 @@
             const totals = data.totals || {};
             const nowrap = (text) => '<span class="ds-nowrap">' + escapeHtml(text) + '</span>';
             document.getElementById('total-cards').innerHTML =
-                cardHtml('计入 KPI 消息', totals.kpi_messages || 0, '计入 KPI 规则的去重消息（规则管理可配）') +
+                cardHtml('计入 KPI 消息', totals.kpi_messages || 0, '计入 KPI 规则的去重消息（统计规则可配）') +
                 cardHtml('计入超时的消息', totals.messages || 0, '去重后的客户消息 · ' + nowrap('点击看明细'), {}, '', true) +
                 cardHtml('规则触发次数', totals.triggers || 0, '各规则合计，一条消息可计多次', {}) +
                 cardHtml('触发群数', totals.rooms || 0, '有超时计入的客户群') +
@@ -618,7 +618,7 @@
                     chartEmptyEl.textContent = !spec.labels.length
                         ? '当前筛选范围内暂无趋势数据'
                         : (chartPrefs.preset === 'kpi'
-                            ? '当前没有配置计入 KPI 的规则，可在规则管理中配置或切换其他指标'
+                            ? '当前没有配置计入 KPI 的规则，可在统计规则中配置或切换其他指标'
                             : '请至少选择一个 KPI 指标或规则以查看图表');
                 }
                 return;

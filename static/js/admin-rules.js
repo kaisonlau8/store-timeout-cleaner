@@ -61,7 +61,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const logHref = ruleLogHref(c.rule_key);
             const hist = g.history.length > 1 ? '<div class="hist">历史版本：' + g.history.slice(1).map((h) =>
                 esc(h.effective_from + ' ~ ' + (h.effective_to || '…') + ' · ' + h.minutes + ' 分钟 · ' + h.start_time + '-' + h.end_time + (h.enabled ? '' : ' · 停用'))).join('<br>') + '</div>' : '';
-            return '<tr><td data-card-title><strong class="rule-name ds-text-pretty">' + esc(c.name) + '</strong>' + (c.note ? '<div class="hist ds-text-pretty">' + esc(c.note) + '</div>' : '') + hist + '</td>' +
+            const auditBits = [c.updated_by ? '更新人：' + c.updated_by : '', c.updated_at ? String(c.updated_at).slice(0, 16) : ''].filter(Boolean);
+            const audit = auditBits.length ? '<div class="hist">' + esc(auditBits.join(' · ')) + '</div>' : '';
+            return '<tr><td data-card-title><strong class="rule-name ds-text-pretty">' + esc(c.name) + '</strong>' + (c.note ? '<div class="hist ds-text-pretty">' + esc(c.note) + '</div>' : '') + audit + hist + '</td>' +
                 '<td><span class="ds-nowrap">' + esc(c.minutes) + ' 分钟</span></td><td>' + daysHtml(c.days) + '</td><td><span class="ds-nowrap">' + esc(c.start_time + ' - ' + c.end_time) + '</span></td>' +
                 '<td><span class="ds-nowrap">' + esc(c.effective_from) + ' 起</span>' + (c.effective_to ? '<br>至 <span class="ds-nowrap">' + esc(c.effective_to) + '</span>' : '') + '</td>' +
                 '<td>' + (c.enabled ? '<span class="ant-tag ant-tag-success">启用</span>' : '<span class="ant-tag">停用</span>') + '</td>' +
@@ -264,6 +266,27 @@ document.addEventListener('DOMContentLoaded', () => {
         $('delete-confirm').hidden = true;
     }
 
+    let togglingRule = null;
+    function openToggleConfirm(g) {
+        togglingRule = g;
+        $('toggle-confirm-title').textContent = '确认停用规则「' + g.current.name + '」？';
+        $('toggle-confirm-content').textContent = '停用后自今日起该规则不再计入新超时，并自动重算受影响日期的统计数据。';
+        $('toggle-confirm-mask').hidden = false;
+        $('toggle-confirm').hidden = false;
+        requestAnimationFrame(() => {
+            $('toggle-confirm-mask').classList.add('on');
+            $('toggle-confirm').classList.add('on');
+        });
+        $('toggle-confirm-cancel').focus();
+    }
+    function closeToggleConfirm() {
+        togglingRule = null;
+        $('toggle-confirm-mask').classList.remove('on');
+        $('toggle-confirm').classList.remove('on');
+        $('toggle-confirm-mask').hidden = true;
+        $('toggle-confirm').hidden = true;
+    }
+
     document.querySelector('#rules-table').addEventListener('click', async (ev) => {
         const ed = ev.target.closest('[data-edit]');
         if (ed) { openModal(Number(ed.dataset.edit)); return; }
@@ -276,12 +299,33 @@ document.addEventListener('DOMContentLoaded', () => {
         const tg = ev.target.closest('[data-toggle]');
         if (!tg) return;
         const g = rules[Number(tg.dataset.toggle)]; const c = g.current;
+        if (c.enabled) {
+            openToggleConfirm(g);
+            return;
+        }
         FB.setButtonLoading(tg, true);
         try {
             await submit({ name: c.name, minutes: c.minutes, days: c.days, start: c.start_time, end: c.end_time,
-                effective_from: today(), enabled: !c.enabled, counts_for_kpi: c.counts_for_kpi, note: c.note }, g.rule_key);
+                effective_from: today(), enabled: true, counts_for_kpi: c.counts_for_kpi, note: c.note }, g.rule_key);
         } catch (e) { FB.message('error', e.message); }
         finally { FB.setButtonLoading(tg, false); }
+    });
+    $('toggle-confirm-mask').addEventListener('click', closeToggleConfirm);
+    $('toggle-confirm-cancel').addEventListener('click', closeToggleConfirm);
+    $('toggle-confirm-ok').addEventListener('click', async () => {
+        if (!togglingRule) return;
+        const g = togglingRule; const c = g.current;
+        const btn = $('toggle-confirm-ok');
+        FB.setButtonLoading(btn, true);
+        try {
+            await submit({ name: c.name, minutes: c.minutes, days: c.days, start: c.start_time, end: c.end_time,
+                effective_from: today(), enabled: false, counts_for_kpi: c.counts_for_kpi, note: c.note }, g.rule_key);
+            closeToggleConfirm();
+        } catch (e) {
+            FB.message('error', e.message);
+        } finally {
+            FB.setButtonLoading(btn, false);
+        }
     });
     $('delete-confirm-mask').addEventListener('click', closeDeleteConfirm);
     $('delete-confirm-cancel').addEventListener('click', closeDeleteConfirm);
@@ -313,6 +357,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
         if (!$('delete-confirm').hidden) closeDeleteConfirm();
+        else if (!$('toggle-confirm').hidden) closeToggleConfirm();
         else if (!$('kpi-confirm').hidden) finishKpiConfirm(false);
         else if (!$('rule-modal').hidden) closeModal();
     });

@@ -13,9 +13,30 @@
     white-space: nowrap;
 }
 .cl-muted { color: var(--color-text-secondary); }
-@media (max-width: 1180px) { .cl-meta { display: none; } }
+@media (max-width: 1260px) { .cl-meta { display: none; } }
 /* 与导航同一断点（<=860px）：汉堡抽屉出现时顶栏说明文字让位 */
 @media (max-width: 860px) { .cl-meta { display: none; } }
+
+.scope-guide {
+    margin: 14px 0 0;
+    padding: 10px 14px;
+    border: 1px solid var(--ant-color-split, #ebebeb);
+    border-radius: var(--radius-2lg, 10px);
+    background: var(--ant-color-bg-container, #fff);
+    font: var(--type-body-2);
+    color: var(--color-text-secondary);
+    line-height: 1.6;
+}
+.scope-guide a,
+.ant-page-header-sub a {
+    color: var(--color-button-ghost-foreground, #1447e6);
+    font-weight: 500;
+    text-decoration: none;
+}
+.scope-guide a:hover,
+.ant-page-header-sub a:hover {
+    text-decoration: underline;
+}
 
 .upload-section {
     display: grid;

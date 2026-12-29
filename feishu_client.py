@@ -53,7 +53,7 @@ def _heroclaw():
     return None
 
 
-def send_chat_text(chat_id, text):
+def send_chat_text(chat_id, text, *, title=None):
     if not chat_id or not chat_id.strip():
         raise ValueError("缺少飞书 chat_id")
     hc = _heroclaw()
@@ -61,7 +61,7 @@ def send_chat_text(chat_id, text):
         resp = hc.send_chat_text(
             chat_id.strip(),
             str(text or ""),
-            title=str(text or "")[:80],
+            title=str(title or text or "")[:80],
         )
         if not resp.get("ok"):
             raise RuntimeError(resp.get("error") or "飞书群消息推送失败")
@@ -72,7 +72,7 @@ def send_chat_text(chat_id, text):
     }, _tenant_token()).get("data") or {}
 
 
-def send_chat_card(chat_id, card):
+def send_chat_card(chat_id, card, *, title=None):
     """发送 interactive 消息卡片（msg_type=interactive）。card 为卡片 JSON 对象。"""
     if not chat_id or not chat_id.strip():
         raise ValueError("缺少飞书 chat_id")
@@ -80,11 +80,15 @@ def send_chat_card(chat_id, card):
         raise ValueError("飞书卡片必须是对象")
     hc = _heroclaw()
     if hc is not None:
-        title = ((card.get("header") or {}).get("title") or {}).get("content") or "拉群覆盖周报"
+        resolved_title = (
+            title
+            or ((card.get("header") or {}).get("title") or {}).get("content")
+            or "拉群覆盖周报"
+        )
         resp = hc.send_chat_card(
             chat_id.strip(),
             card,
-            title=str(title),
+            title=str(resolved_title),
         )
         if not resp.get("ok"):
             raise RuntimeError(resp.get("error") or "飞书群卡片推送失败")

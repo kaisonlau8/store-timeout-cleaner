@@ -267,7 +267,9 @@ def _is_admin() -> bool:
 def _actor() -> str:
     from flask import g
     s = getattr(g, "mhero_session", None)
-    return (getattr(s, "dn", "") or getattr(s, "name", "") or "admin") if s else "admin"
+    return (
+        getattr(s, "display", "") or getattr(s, "dn", "") or getattr(s, "name", "") or "admin"
+    ) if s else "admin"
 
 
 @app.context_processor
@@ -1290,8 +1292,8 @@ try:
             notify_panel_html=panel_html,
             nav_active="notifications",
         ),
-        can_edit_fn=_can_edit_cleaner_notify,
-        actor_fn=_actor,
+        can_edit_fn=lambda: _can_edit_cleaner_notify(),
+        actor_fn=lambda: _actor(),
     )
 except Exception:
     logging.exception("初始化通知管理模块失败")

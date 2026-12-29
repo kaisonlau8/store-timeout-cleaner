@@ -6,6 +6,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+for _candidate in (
+    ROOT.parent / "m-hero-1" / "m-hero-auth",
+    ROOT.parent.parent / "m-hero-1" / "m-hero-auth",
+):
+    if (_candidate / "mhero_auth").is_dir() and str(_candidate) not in sys.path:
+        sys.path.append(str(_candidate))
+        break
 
 from scrm_sync import load_dotenv  # noqa: E402
 

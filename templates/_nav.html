@@ -7,5 +7,5 @@
     <div class="mi{% if nav_active == 'groups' %} on{% endif %}"><a {% if nav_active == 'groups' %}aria-current="page" {% endif %}href="/groups"><svg class="ai" aria-hidden="true"><use href="#i-team"/></svg>群管理</a></div>
     <div class="mi{% if nav_active == 'score' %} on{% endif %}"><a {% if nav_active == 'score' %}aria-current="page" {% endif %}href="/score"><svg class="ai" aria-hidden="true"><use href="#i-audit"/></svg>超时评分</a></div>
     <div class="mi{% if nav_active == 'notifications' %} on{% endif %}"><a {% if nav_active == 'notifications' %}aria-current="page" {% endif %}href="/notifications"><svg class="ai" aria-hidden="true"><use href="#i-bell"/></svg>通知管理</a></div>
-    {% if is_admin %}<div class="mi{% if nav_active == 'admin' %} on{% endif %}"><a {% if nav_active == 'admin' %}aria-current="page" {% endif %}href="/admin/rules"><svg class="ai" aria-hidden="true"><use href="#i-setting"/></svg>规则管理</a></div>{% endif %}
+    {% if is_admin %}<div class="mi{% if nav_active == 'admin' %} on{% endif %}"><a {% if nav_active == 'admin' %}aria-current="page" {% endif %}href="/admin/rules"><svg class="ai" aria-hidden="true"><use href="#i-setting"/></svg>统计规则</a></div>{% endif %}
 </nav>

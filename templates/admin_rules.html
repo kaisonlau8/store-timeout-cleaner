@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-    <title>超时计算规则</title>
+    <title>统计判定规则 · 超时机器人统计</title>
     <link rel="icon" href="{{ url_for('static', filename='brand/favicon.ico') }}" sizes="any">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=11">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=12">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-rules.css') }}?v=9">
 </head>
@@ -17,13 +17,13 @@
     <header class="ant-header"><div class="in">
         <a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='brand/logo-blue.png') }}" srcset="{{ url_for('static', filename='brand/logo-blue@2x.png') }} 2x" alt="猛士" height="28">超时机器人统计</a>
         {% include '_nav.html' %}
-        <span class="cl-meta">管理员</span>
+        <span class="cl-meta">统计口径管理</span>
     </div></header>
     <div class="container">
         <header class="ant-page-header" data-ds-back="/timeout" data-ds-back-label="超时提醒">
             <div class="ant-page-header-heading">
-                <h1>超时计算规则</h1>
-                <div class="ant-page-header-sub">仅用于统计计算，不影响客户群实时提醒；修改规则后自生效日起自动重算。</div>
+                <h1>统计判定规则</h1>
+                <div class="ant-page-header-sub">仅用于配置客户群未回复超时判定阈值、生效时段与 KPI 评分口径，不发送飞书通知；修改后自生效日起自动重算。如需配置周报推送或飞书督办，请前往 <a href="/notifications">通知管理</a>。</div>
             </div>
             <div class="ant-page-header-actions rules-actions">
                 <button type="button" class="ant-btn" id="btn-recompute"><svg class="ai" aria-hidden="true"><use href="#i-reload"/></svg><span data-btn-label>全部重算</span></button>
@@ -40,7 +40,7 @@
         </div>
 
         <div class="stat-block">
-            <div class="table-head"><h2>规则列表</h2><span class="cl-muted" id="archive-info"></span></div>
+            <div class="table-head"><h2>统计判定规则列表</h2><span class="cl-muted" id="archive-info"></span></div>
             <div class="store-table-wrapper">
                 <table class="store-table rules-table" id="rules-table" data-ds-primary>
                     <thead><tr><th data-card-title>规则名称</th><th>超时</th><th>生效星期</th><th>时段</th><th>生效日期</th><th>状态</th><th>KPI</th><th>操作</th></tr></thead>
@@ -107,9 +107,22 @@
             </div>
         </div>
     </div>
+    <div class="ant-modal-mask delete-confirm-mask" id="toggle-confirm-mask" hidden></div>
+    <div class="ant-modal ant-modal-confirm delete-confirm" id="toggle-confirm" role="dialog" aria-modal="true" aria-labelledby="toggle-confirm-title" hidden>
+        <div class="ant-modal-content">
+            <div class="ant-modal-body">
+                <div class="ant-modal-confirm-title" id="toggle-confirm-title">确认停用规则？</div>
+                <div class="ant-modal-confirm-content" id="toggle-confirm-content">停用后自今日起该规则不再计入新超时，并自动重算受影响日期的统计数据。</div>
+            </div>
+            <div class="ant-modal-confirm-btns">
+                <button type="button" class="ant-btn" id="toggle-confirm-cancel">取消</button>
+                <button type="button" class="ant-btn ant-btn-danger-filled" id="toggle-confirm-ok"><span data-btn-label>确认停用</span></button>
+            </div>
+        </div>
+    </div>
     {% include '_footer.html' %}
     <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=2"></script>
-    <script src="{{ url_for('static', filename='js/admin-rules.js') }}?v=10"></script>
+    <script src="{{ url_for('static', filename='js/admin-rules.js') }}?v=11"></script>
     <script>{{ ds_cards()|safe }}</script>
 </body>
 </html>

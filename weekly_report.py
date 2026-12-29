@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -14,8 +15,10 @@ from zoneinfo import ZoneInfo
 from openpyxl import Workbook
 from openpyxl.styles import Font
 
-from feishu_client import send_chat_card
+from feishu_client import send_chat_card, send_chat_text
 from weekly_report_state import atomic_write, load_state, report_lock, save_state
+
+logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent
 REPORT_DIR = ROOT / "data" / "weekly_reports"
@@ -187,27 +190,38 @@ def build_weekly_report(week_start, chat_store, metrics, timeout_events=None, ti
                    or f"timeout_rule.chat_time_out>={MIN_TIMEOUT_MINUTES}",
                    "by_theater": [{"theater": name, "events": int(event_counts.get(name, 0)),
                                    "valid": int(valid_counts.get(name, 0))}
-                                  for name in sorted(set(event_counts) | set(valid_counts))]}
+                                  for name in sorted(set(event_counts) | set(valid_counts))],
+                   "by_store": list(timeout_summary.get("by_store") or [])}
         if (sum(row["events"] for row in timeout["by_theater"]) != timeout["events"]
                 or sum(row["valid"] for row in timeout["by_theater"]) != timeout["valid"]
                 or any(not 0 <= row["valid"] <= row["events"] for row in timeout["by_theater"])):
             raise ValueError("超时汇总总计与售后区域数据不一致")
     elif timeout_events is not None:
         counts = {}
+        store_counts = {}
         for row in timeout_events:
             if not within(row.get("created_at")):
                 continue
             if _event_minutes(row) < MIN_TIMEOUT_MINUTES:
                 continue
             name = _canon_theater(row.get("theater"))
+            is_valid = not bool(str(row.get("exclude_reason") or "").strip())
             item = counts.setdefault(name, {"theater": name, "events": 0, "valid": 0})
             item["events"] += 1
-            item["valid"] += not bool(str(row.get("exclude_reason") or "").strip())
+            item["valid"] += is_valid
+            store_name = str(row.get("store") or "").strip()
+            if store_name:
+                st_item = store_counts.setdefault(
+                    store_name, {"store": store_name, "theater": name, "events": 0, "valid": 0}
+                )
+                st_item["events"] += 1
+                st_item["valid"] += is_valid
         timeout = {"events": sum(row["events"] for row in counts.values()),
                    "valid": sum(row["valid"] for row in counts.values()),
                    "min_minutes": MIN_TIMEOUT_MINUTES,
                    "filter": f"timeout_rule.chat_time_out>={MIN_TIMEOUT_MINUTES} (或事件 chat_time_out/minutes)",
-                   "by_theater": [counts[name] for name in sorted(counts)]}
+                   "by_theater": [counts[name] for name in sorted(counts)],
+                   "by_store": [store_counts[name] for name in sorted(store_counts)]}
     return {
         "week_start": start.date().isoformat(), "week_end": (stop - timedelta(days=1)).date().isoformat(),
         "coverage": _coverage(chat_store), "new_groups": new,
@@ -403,12 +417,15 @@ def _load_inputs(db_path, chat_store_json, metrics_path, timeout_summary_json):
             if rows is None:
                 rows = [dict(row) for row in conn.execute("SELECT * FROM chat_store")]
             if not timeout_summary_json and conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='timeout_event'").fetchone():
+                event_cols = {r[1] for r in conn.execute("PRAGMA table_info(timeout_event)")}
+                store_col = "e.store" if "store" in event_cols else "'' AS store"
+                store_col_plain = "store" if "store" in event_cols else "'' AS store"
                 has_rule = conn.execute(
                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name='timeout_rule'"
                 ).fetchone()
                 if has_rule:
                     events = [dict(row) for row in conn.execute(
-                        "SELECT e.created_at, e.theater, e.exclude_reason, e.rule_id, "
+                        f"SELECT e.created_at, {store_col}, e.theater, e.exclude_reason, e.rule_id, "
                         "r.rule_name, r.chat_time_out FROM timeout_event e "
                         "JOIN timeout_rule r ON r.rule_id = e.rule_id "
                         "WHERE r.chat_time_out >= ?",
@@ -417,7 +434,7 @@ def _load_inputs(db_path, chat_store_json, metrics_path, timeout_summary_json):
                 else:
                     # 无规则表时要求事件自带分钟字段，由 build 阶段过滤。
                     events = [dict(row) for row in conn.execute(
-                        "SELECT created_at, theater, exclude_reason, "
+                        f"SELECT created_at, {store_col_plain}, theater, exclude_reason, "
                         "NULL AS rule_id, NULL AS rule_name, NULL AS chat_time_out FROM timeout_event"
                     )]
     if isinstance(rows, dict):
@@ -438,9 +455,227 @@ def _load_inputs(db_path, chat_store_json, metrics_path, timeout_summary_json):
     return rows, metrics, events, _load_json(timeout_summary_json) if timeout_summary_json else None
 
 
+_WEEKDAY_CN = {"一": 0, "二": 1, "三": 2, "四": 3, "五": 4, "六": 5, "日": 6, "天": 6}
+_TRIGGER_TIME_RE = re.compile(r"周([一二三四五六日天])\s*([01]?\d|2[0-3]):([0-5]\d)")
+
+
+def _notify_rules_file() -> Path:
+    return Path(os.environ.get("CLEANER_NOTIFY_RULES_FILE") or (ROOT / "data" / "heroclaw_notify_rules.json"))
+
+
+def _parse_weekly_trigger_time(raw) -> tuple[int, int, int] | None:
+    m = _TRIGGER_TIME_RE.search(str(raw or ""))
+    if not m:
+        return None
+    return (_WEEKDAY_CN[m.group(1)], int(m.group(2)), int(m.group(3)))
+
+
+def _norm_store_key(name) -> str:
+    text = str(name or "").strip()
+    if not text:
+        return ""
+    text = re.sub(r"[（(]\s*[Tt]\s*[）)]$", "", text).strip()
+    text = re.sub(r"[（(][^）)]*预约[^）)]*[）)]$", "", text).strip()
+    return re.sub(r"\s+", "", text)
+
+
+def _load_contacts_recipients(contacts_path=None) -> dict[str, list[dict]]:
+    """读取猛士联络人共享目录，按门店与全局角色汇总接收人（缺省静默返回空）。"""
+    path = None
+    if contacts_path:
+        p = Path(contacts_path).expanduser()
+        if p.is_file():
+            path = p
+    else:
+        env_p = os.environ.get("MHERO_CONTACTS_EXPORT_PATH", "").strip()
+        if env_p:
+            p = Path(env_p).expanduser()
+            if p.is_file():
+                path = p
+        elif os.environ.get("MHERO_CONTACTS_DISABLE", "").strip().lower() not in ("1", "true", "yes"):
+            default_p = Path("/home/ubuntu/m-hero-run/data/contacts/store_directory.json")
+            if default_p.is_file():
+                path = default_p
+    if path is None:
+        return {"by_store": {}, "all": []}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        logger.warning("读取联络人导出文件失败，跳过目录接收人解析")
+        return {"by_store": {}, "all": []}
+
+    by_store: dict[str, list[dict]] = {}
+    all_recipients: list[dict] = []
+    seen_all: set[tuple[str, str]] = set()
+    for s in payload.get("stores") or []:
+        if not isinstance(s, dict):
+            continue
+        if str(s.get("status") or "active").lower() == "retired":
+            continue
+        sname = str(s.get("name") or "").strip()
+        skey = _norm_store_key(sname)
+        region = _canon_theater(s.get("region"))
+        store_recs: list[dict] = []
+
+        def _add(role: str, person: dict | None):
+            if not isinstance(person, dict):
+                return
+            phone = str(person.get("phone") or "").strip()
+            oid = str(person.get("open_id") or "").strip()
+            if not phone and not oid:
+                return
+            rec = {
+                "name": str(person.get("name") or "").strip(),
+                "role": role,
+                "phone": phone,
+                "open_id": oid,
+                "store": sname,
+                "region": region,
+            }
+            store_recs.append(rec)
+            k = (role, oid or phone)
+            if k not in seen_all:
+                seen_all.add(k)
+                all_recipients.append(rec)
+
+        managers = s.get("service_managers")
+        if isinstance(managers, list) and managers:
+            for mgr in managers:
+                _add("store", mgr)
+        else:
+            _add("store", s.get("service_manager"))
+        _add("supervisor", s.get("supervisor"))
+        if skey and store_recs:
+            by_store[skey] = store_recs
+    return {"by_store": by_store, "all": all_recipients}
+
+
+def _build_weekly_context(report: dict) -> dict[str, str]:
+    cov = report.get("coverage") or {}
+    valid_to = int(((report.get("timeout") or {}).get("valid")) or 0)
+    return {
+        "周期起止": f"{report['week_start']} ~ {report['week_end']}",
+        "客户群总数": str(cov.get("groups", 0)),
+        "覆盖率": f"{float(cov.get('coverage_rate', 0.0)) * 100:.1f}%",
+        "本周新增群数": str(len(report.get("new_groups") or [])),
+        "未配机器人群数": str(report.get("new_no_robot_groups", 0)),
+        "有效超时次数": str(valid_to),
+    }
+
+
+def dispatch_alert_rules(report, *, notify_store, download_url="", contacts_path=None, dry_run=False):
+    """按「通知管理」配置分发门店级异常督办规则（新增未配机器人群、门店有效超时达阈值）。"""
+    summary = {"no_robot_dispatched": 0, "timeout_dispatched": 0}
+    if notify_store is None:
+        return summary
+    try:
+        from mhero_auth.heroclaw import dispatch_rule_to_recipients, is_heroclaw_enabled
+    except Exception:
+        return summary
+    if not is_heroclaw_enabled():
+        return summary
+
+    no_robot_rules = notify_store.active_rules_for_trigger("new_group_no_robot")
+    timeout_rules = notify_store.active_rules_for_trigger("store_timeout_threshold")
+    if not no_robot_rules and not timeout_rules:
+        return summary
+
+    contacts = _load_contacts_recipients(contacts_path)
+    base_ctx = _build_weekly_context(report)
+    week = report.get("week_start") or ""
+
+    if no_robot_rules:
+        by_store: dict[str, dict] = {}
+        for row in report.get("new_groups") or []:
+            sname = str(row.get("store") or "").strip()
+            if not sname:
+                continue
+            item = by_store.setdefault(
+                sname,
+                {"store": sname, "theater": _canon_theater(row.get("theater")), "new_total": 0, "no_robot": 0, "sample_group": ""},
+            )
+            item["new_total"] += 1
+            if not _robot(row):
+                item["no_robot"] += 1
+                if not item["sample_group"]:
+                    item["sample_group"] = str(row.get("group_name") or "").strip() or "未命名客户群"
+        for rule in no_robot_rules:
+            threshold = max(1, int((rule.get("trigger_params") or {}).get("threshold") or 1))
+            for sname in sorted(by_store):
+                st = by_store[sname]
+                if st["no_robot"] < threshold:
+                    continue
+                recs = contacts["by_store"].get(_norm_store_key(sname), [])
+                has_direct = bool(recs) or bool(rule.get("custom_recipients")) or (
+                    "group" in (rule.get("recipient_roles") or []) and bool(str(rule.get("group_target") or "").strip())
+                )
+                if not has_direct:
+                    continue
+                ctx = {
+                    **base_ctx,
+                    "门店名称": sname,
+                    "区域": st["theater"],
+                    "本周新增群数": str(st["new_total"]),
+                    "未配机器人群数": str(st["no_robot"]),
+                    "群名称": st["sample_group"],
+                }
+                try:
+                    res = dispatch_rule_to_recipients(
+                        notify_store,
+                        rule,
+                        recipients=recs,
+                        context=ctx,
+                        origin_url=download_url,
+                        biz_key=f"cleaner-no-robot-{week}-{sname}",
+                        dry_run=dry_run,
+                    )
+                    if (res.get("notify_sent") or 0) + (res.get("todo_sent") or 0) > 0:
+                        summary["no_robot_dispatched"] += 1
+                except Exception:
+                    logger.warning("发送新增群未配机器人督办失败：%s", sname)
+
+    if timeout_rules:
+        store_rows = (report.get("timeout") or {}).get("by_store") or []
+        for rule in timeout_rules:
+            threshold = max(1, int((rule.get("trigger_params") or {}).get("threshold") or 3))
+            for st in store_rows:
+                sname = str(st.get("store") or "").strip()
+                valid = int(st.get("valid") or 0)
+                if not sname or valid < threshold:
+                    continue
+                recs = contacts["by_store"].get(_norm_store_key(sname), [])
+                has_direct = bool(recs) or bool(rule.get("custom_recipients")) or (
+                    "group" in (rule.get("recipient_roles") or []) and bool(str(rule.get("group_target") or "").strip())
+                )
+                if not has_direct:
+                    continue
+                ctx = {
+                    **base_ctx,
+                    "门店名称": sname,
+                    "区域": _canon_theater(st.get("theater")),
+                    "有效超时次数": str(valid),
+                }
+                try:
+                    res = dispatch_rule_to_recipients(
+                        notify_store,
+                        rule,
+                        recipients=recs,
+                        context=ctx,
+                        origin_url=download_url,
+                        biz_key=f"cleaner-timeout-{week}-{sname}",
+                        dry_run=dry_run,
+                    )
+                    if (res.get("notify_sent") or 0) + (res.get("todo_sent") or 0) > 0:
+                        summary["timeout_dispatched"] += 1
+                except Exception:
+                    logger.warning("发送门店超时阈值督办失败：%s", sname)
+
+    return summary
+
+
 def run_weekly_report(week_start=None, *, dry_run=None, force=False, state_path=None,
                       chat_store_json=None, metrics_jsonl=None, timeout_summary_json=None,
-                      db_path=None, out_dir=None, config_path=None):
+                      db_path=None, out_dir=None, config_path=None, contacts_path=None):
     cfg = load_config(config_path)
     dry_run = cfg["dry_run"] if dry_run is None else dry_run
     if type(dry_run) is not bool or type(force) is not bool:
@@ -502,7 +737,7 @@ def run_weekly_report(week_start=None, *, dry_run=None, force=False, state_path=
         notify_store = None
         notify_rule = None
         rule_configured = False
-        rules_file = Path(os.environ.get("CLEANER_NOTIFY_RULES_FILE") or (ROOT / "data" / "heroclaw_notify_rules.json"))
+        rules_file = _notify_rules_file()
         try:
             from mhero_auth.heroclaw import NotifyConfigStore, is_heroclaw_enabled
 
@@ -521,47 +756,86 @@ def run_weekly_report(week_start=None, *, dry_run=None, force=False, state_path=
             or cfg["chat_id"]
         )
         delivery_mode = (notify_rule.get("delivery_mode") if notify_rule else None) or "notify"
+        msg_format = (notify_rule.get("msg_format") if notify_rule else None) or "card"
+        recipient_roles = list(notify_rule.get("recipient_roles") or []) if notify_rule else ["group"]
+        weekly_ctx = _build_weekly_context(report)
+        send_to_group = delivery_mode in ("notify", "both") and (
+            not notify_rule or not recipient_roles or "group" in recipient_roles
+        )
+
         record("sending")  # 必须先持久化；最终 sent 写失败时保留 sending。
         try:
             message = {}
-            if delivery_mode in ("notify", "both"):
+            if send_to_group:
+                push_title = f"拉群覆盖周报｜{report['week_start']} ~ {report['week_end']}"
+                push_body = brief
+                if notify_rule is not None:
+                    try:
+                        from mhero_auth.heroclaw import render_template_text
+
+                        rendered_title = render_template_text(
+                            notify_rule.get("title_template", ""), weekly_ctx, system_id="cleaner"
+                        ).strip()
+                        if rendered_title:
+                            push_title = rendered_title
+                        rendered_body = render_template_text(
+                            notify_rule.get("body_template", ""), weekly_ctx, system_id="cleaner"
+                        ).strip()
+                        if rendered_body:
+                            push_body = rendered_body if brief in rendered_body else f"{rendered_body}\n\n{brief}"
+                    except Exception:
+                        pass
+                push_card = build_weekly_card(push_body, download_url, title=push_title) if notify_rule is not None else card
                 try:
                     from mhero_auth.heroclaw import heroclaw_context
                 except Exception:
                     heroclaw_context = None
+
+                def _send_group():
+                    if msg_format == "text":
+                        return send_chat_text(target_chat_id, f"{push_title}\n{push_body}")
+                    return send_chat_card(target_chat_id, push_card)
+
                 if heroclaw_context is not None:
                     with heroclaw_context(
                         rule_id=(notify_rule or {}).get("id", "cleaner_weekly_report"),
                         scene=(notify_rule or {}).get("name", "客户群覆盖与超时统计周报推送"),
                         biz_key=f"cleaner-weekly-{week}",
                     ):
-                        message = send_chat_card(target_chat_id, card)
+                        message = _send_group()
                 else:
-                    message = send_chat_card(target_chat_id, card)
-            if notify_store is not None and notify_rule and (notify_rule.get("custom_recipients") or []):
+                    message = _send_group()
+
+            if notify_store is not None and notify_rule:
                 try:
                     from mhero_auth.heroclaw import dispatch_rule_to_recipients, is_heroclaw_enabled
 
                     if is_heroclaw_enabled():
-                        cov = report.get("coverage") or {}
-                        valid_to = int(((report.get("timeout") or {}).get("valid")) or 0)
-                        rule_without_group = {**notify_rule, "group_target": ""}
-                        dispatch_rule_to_recipients(
-                            notify_store,
-                            rule_without_group,
-                            recipients=[],
-                            context={
-                                "周期起止": f"{report['week_start']} ~ {report['week_end']}",
-                                "客户群总数": str(cov.get("groups", 0)),
-                                "覆盖率": f"{float(cov.get('coverage_rate', 0.0)) * 100:.1f}%",
-                                "本周新增群数": str(len(report.get("new_groups") or [])),
-                                "未配机器人群数": str(report.get("new_no_robot_groups", 0)),
-                                "有效超时次数": str(valid_to),
-                            },
-                            biz_key=f"cleaner-weekly-{week}",
-                        )
+                        dir_recipients = []
+                        if set(recipient_roles) & {"supervisor", "store"}:
+                            dir_recipients = _load_contacts_recipients(contacts_path)["all"]
+                        has_people = bool(notify_rule.get("custom_recipients")) or bool(dir_recipients)
+                        if has_people:
+                            rule_without_group = {**notify_rule, "group_target": ""}
+                            dispatch_rule_to_recipients(
+                                notify_store,
+                                rule_without_group,
+                                recipients=dir_recipients,
+                                context=weekly_ctx,
+                                origin_url=download_url,
+                                biz_key=f"cleaner-weekly-{week}",
+                            )
                 except Exception:
-                    pass
+                    logger.warning("按通知管理规则分发周报个人接收人失败")
+
+            if notify_store is not None:
+                result["alerts"] = dispatch_alert_rules(
+                    report,
+                    notify_store=notify_store,
+                    download_url=download_url,
+                    contacts_path=contacts_path,
+                    dry_run=False,
+                )
         except Exception:
             if protected:
                 state[week] = previous
@@ -571,6 +845,25 @@ def run_weekly_report(week_start=None, *, dry_run=None, force=False, state_path=
             raise
         record("sent", message_id=(message or {}).get("message_id"))
         return result
+
+
+def _should_run_scheduled(cfg: dict, now: datetime) -> bool:
+    rules_file = _notify_rules_file()
+    if rules_file.is_file():
+        try:
+            from mhero_auth.heroclaw import NotifyConfigStore
+
+            store = NotifyConfigStore("cleaner", rules_file)
+            if store.has_trigger_configured("weekly_coverage_report"):
+                rule = store.primary_rule_for_trigger("weekly_coverage_report")
+                if rule is None:
+                    return False
+                parsed = _parse_weekly_trigger_time((rule.get("trigger_params") or {}).get("trigger_time"))
+                target = parsed or (cfg["weekday"], cfg["hour"], cfg["minute"])
+                return (now.weekday(), now.hour, now.minute) == target
+        except Exception:
+            pass
+    return bool(cfg["enabled"]) and (now.weekday(), now.hour, now.minute) == (cfg["weekday"], cfg["hour"], cfg["minute"])
 
 
 def main(argv=None):
@@ -588,7 +881,7 @@ def main(argv=None):
     try:
         cfg = load_config(args.config)
         now = datetime.now(SHANGHAI)
-        if args.scheduled and (not cfg["enabled"] or (now.weekday(), now.hour, now.minute) != (cfg["weekday"], cfg["hour"], cfg["minute"])):
+        if args.scheduled and not _should_run_scheduled(cfg, now):
             print("周报调度未启用或未到计划时间，跳过")
             return 0
         dry_run = None if args.scheduled else args.dry_run

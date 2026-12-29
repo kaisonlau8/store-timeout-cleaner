@@ -405,3 +405,214 @@ def test_cleaner_heroclaw_routing_and_notifications_page(tmp_path, monkeypatch, 
     client.post("/api/notifications/rules/cleaner_weekly_report/toggle", json={"enabled": False})
     res_skip = wr.run_weekly_report("2026-10-12", dry_run=False, **inputs)
     assert res_skip["skipped"] and res_skip["skip_reason"] == "rule_disabled"
+
+    # 验证卡片标题已套用通知管理模板
+    card_payloads = [p for p in sent_payloads if p.get("sub_type") == "chat_card"]
+    assert card_payloads and "客户群周报（2026-10-19 ~ 2026-10-25）" in card_payloads[0].get("title", "")
+
+
+def test_cleaner_notify_rbac_and_delivery_modes(tmp_path, monkeypatch, inputs):
+    import io
+    import app as stc_app
+    import feishu_client as fc
+
+    rules_file = tmp_path / "cleaner_rules_rbac.json"
+    monkeypatch.setenv("CLEANER_NOTIFY_RULES_FILE", str(rules_file))
+    if stc_app._cleaner_notify_store is not None:
+        monkeypatch.setattr(stc_app._cleaner_notify_store, "path", rules_file)
+
+    # RBAC：只读管理员 / 督导 / 普通用户均不可修改或测试发送通知规则（403）
+    for role in ("readonly_admin", "supervisor", "user"):
+        with stc_app.app.test_request_context("/api/notifications/config"):
+            g.mhero_session = SimpleNamespace(role=role, ga=False, display=f"测试{role}", name=role)
+            assert stc_app._can_edit_cleaner_notify() is False
+            assert stc_app._actor() == f"测试{role}"
+    with stc_app.app.test_request_context("/api/notifications/config"):
+        g.mhero_session = SimpleNamespace(role="admin", ga=False, display="系统管理员", name="admin")
+        assert stc_app._can_edit_cleaner_notify() is True
+        assert stc_app._actor() == "系统管理员"
+
+    # 通过 monkeypatch 模拟只读态请求写接口返回 403
+    monkeypatch.setattr(stc_app, "_can_edit_cleaner_notify", lambda: False)
+    client = stc_app.app.test_client()
+    cfg_resp = client.get("/api/notifications/config").get_json()
+    assert cfg_resp["ok"] is True and cfg_resp["can_edit"] is False
+    assert client.post("/api/notifications/rules", json={"name": "越权规则"}).status_code == 403
+    assert client.post("/api/notifications/rules/cleaner_weekly_report/toggle", json={"enabled": False}).status_code == 403
+    assert client.post("/api/notifications/rules/cleaner_weekly_report/delete").status_code == 403
+    assert client.post("/api/notifications/test", json={"rule_id": "cleaner_weekly_report", "dry_run": True}).status_code == 403
+
+    # 恢复可编辑态：校验非法模板占位符拦截、测试发送强校验手机号防群发、操作审计与中心配置同步
+    monkeypatch.setattr(stc_app, "_can_edit_cleaner_notify", lambda: True)
+    bad_tpl = client.post(
+        "/api/notifications/rules",
+        json={
+            "id": "cleaner_weekly_report",
+            "name": "客户群覆盖与超时统计周报推送",
+            "enabled": True,
+            "trigger_type": "weekly_coverage_report",
+            "delivery_mode": "notify",
+            "msg_format": "card",
+            "recipient_roles": ["group"],
+            "title_template": "非法模板 {不存在的变量}",
+            "body_template": "正常内容",
+            "todo_summary_template": "查阅周报",
+        },
+    )
+    assert bad_tpl.status_code == 400
+    bad_test = client.post(
+        "/api/notifications/test",
+        json={"rule_id": "cleaner_weekly_report", "dry_run": False, "test_phone": ""},
+    )
+    assert bad_test.status_code == 400
+
+    monkeypatch.setattr(wr, "send_chat_card", fc.send_chat_card)
+    monkeypatch.setattr(wr, "send_chat_text", fc.send_chat_text)
+    monkeypatch.setenv("MHERO_HEROCLAW_URL", "http://127.0.0.1:9017")
+    monkeypatch.setenv("MHERO_HEROCLAW_TOKEN", "test-hc-token")
+
+    sent_payloads = []
+    synced_urls = []
+
+    def fake_hc_open(req, timeout=15):
+        url = req.full_url
+        body = json.loads(req.data.decode("utf-8")) if req.data else {}
+        if url.endswith("/api/v1/notify/send"):
+            sent_payloads.append(body)
+            return io.BytesIO(json.dumps({"ok": True, "notify_ok": True, "todo_ok": True, "external_id": f"hc-{len(sent_payloads)}"}).encode())
+        if "/api/v1/configs/cleaner" in url:
+            synced_urls.append(url)
+        return io.BytesIO(json.dumps({"ok": True}).encode())
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_hc_open)
+
+    # 1) msg_format=text 发送纯文本群消息，且保存自动同步 /api/v1/configs/cleaner 并写操作留痕
+    assert client.post(
+        "/api/notifications/rules",
+        json={
+            "id": "cleaner_weekly_report",
+            "name": "客户群覆盖与超时统计周报推送",
+            "enabled": True,
+            "trigger_type": "weekly_coverage_report",
+            "trigger_params": {"trigger_time": "周二 10:15"},
+            "delivery_mode": "notify",
+            "msg_format": "text",
+            "recipient_roles": ["group"],
+            "group_target": "oc_text_chat",
+            "title_template": "文本周报（{周期起止}）",
+            "body_template": "覆盖率：{覆盖率}",
+            "todo_summary_template": "查阅周报",
+        },
+    ).status_code == 200
+    assert any(u.endswith("/api/v1/configs/cleaner") for u in synced_urls)
+    assert stc_app._cleaner_notify_store.list_audit()
+    notif_html = client.get("/notifications").get_data(as_text=True)
+    assert "规则变更操作记录" in notif_html
+    assert "▼" not in notif_html and "▾" not in notif_html
+    assert wr._parse_weekly_trigger_time("周二 10:15") == (1, 10, 15)
+    assert wr._should_run_scheduled(wr.load_config(), datetime(2026, 10, 20, 10, 15, tzinfo=wr.SHANGHAI)) is True
+    assert wr._should_run_scheduled(wr.load_config(), datetime(2026, 10, 19, 9, 40, tzinfo=wr.SHANGHAI)) is False
+
+    res_txt = wr.run_weekly_report(WEEK, dry_run=False, **inputs)
+    assert not res_txt["skipped"]
+    assert any(p["sub_type"] == "chat_text" and p.get("chat_id") == "oc_text_chat" for p in sent_payloads)
+
+    # 2) delivery_mode=todo 仅创建个人飞书待办，不推群消息
+    sent_payloads.clear()
+    assert client.post(
+        "/api/notifications/rules",
+        json={
+            "id": "cleaner_weekly_report",
+            "name": "客户群覆盖与超时统计周报推送",
+            "enabled": True,
+            "trigger_type": "weekly_coverage_report",
+            "delivery_mode": "todo",
+            "msg_format": "card",
+            "recipient_roles": ["national"],
+            "custom_recipients": ["13900139000"],
+            "group_target": "oc_should_not_send",
+            "title_template": "周报待办（{周期起止}）",
+            "body_template": "新增群：{本周新增群数}",
+            "todo_summary_template": "复核覆盖周报（{周期起止}）",
+        },
+    ).status_code == 200
+    res_todo = wr.run_weekly_report("2026-10-12", dry_run=False, **inputs)
+    assert not res_todo["skipped"]
+    assert not any(p.get("chat_id") == "oc_should_not_send" for p in sent_payloads)
+    assert any(p["channel"] == "todo" and p.get("phone") == "13900139000" for p in sent_payloads)
+
+
+def test_cleaner_store_alert_rules_dispatch_via_heroclaw(tmp_path, monkeypatch):
+    import io
+    from mhero_auth.heroclaw import NotifyConfigStore
+
+    rules_file = tmp_path / "alert_rules.json"
+    store = NotifyConfigStore("cleaner", rules_file)
+    # 启用内置新增未配机器人规则，并新增一条门店超时阈值规则
+    store.upsert_rule(
+        {
+            "id": "cleaner_timeout_alert",
+            "name": "门店超时频发督办",
+            "enabled": True,
+            "trigger_type": "store_timeout_threshold",
+            "trigger_params": {"threshold": 2},
+            "delivery_mode": "both",
+            "msg_format": "card",
+            "recipient_roles": ["store", "supervisor"],
+            "title_template": "门店超时督办 · {门店名称}",
+            "body_template": "{门店名称}（{区域}）本周有效超时 {有效超时次数} 次",
+            "todo_summary_template": "跟进门店超时：{门店名称}（{有效超时次数}次）",
+        },
+        actor="测试管理员",
+    )
+
+    contacts_file = tmp_path / "store_directory.json"
+    contacts_file.write_text(
+        json.dumps(
+            {
+                "stores": [
+                    {
+                        "code": "S001",
+                        "name": "甲店",
+                        "region": "华东区",
+                        "status": "active",
+                        "service_managers": [{"name": "张店长", "phone": "13800001111", "open_id": "ou_mgr_1"}],
+                        "supervisor": {"name": "李督导", "phone": "13800002222", "open_id": "ou_sup_1"},
+                    }
+                ]
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    report = wr.build_weekly_report(
+        WEEK,
+        [group(WEEK, store="甲店", theater="华东区", in_robot=0, group_name="甲店新车主群")],
+        [],
+        timeout_events=[
+            {"created_at": WEEK, "store": "甲店", "theater": "华东区", "exclude_reason": "", "minutes": 30},
+            {"created_at": WEEK, "store": "甲店", "theater": "华东区", "exclude_reason": "", "minutes": 30},
+        ],
+    )
+    assert report["timeout"]["by_store"] == [{"store": "甲店", "theater": "华东区", "events": 2, "valid": 2}]
+
+    monkeypatch.setenv("MHERO_HEROCLAW_URL", "http://127.0.0.1:9017")
+    monkeypatch.setenv("MHERO_HEROCLAW_TOKEN", "test-hc-token")
+    sent_payloads = []
+
+    def fake_hc_open(req, timeout=15):
+        body = json.loads(req.data.decode("utf-8")) if req.data else {}
+        if req.full_url.endswith("/api/v1/notify/send"):
+            sent_payloads.append(body)
+            return io.BytesIO(json.dumps({"ok": True, "notify_ok": True, "todo_ok": True, "external_id": f"hc-{len(sent_payloads)}"}).encode())
+        return io.BytesIO(json.dumps({"ok": True}).encode())
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_hc_open)
+    res = wr.dispatch_alert_rules(report, notify_store=store, contacts_path=contacts_file)
+    assert res == {"no_robot_dispatched": 1, "timeout_dispatched": 1}
+    sent_pairs = {(p["rule_id"], p["open_id"], p["channel"]) for p in sent_payloads}
+    assert ("cleaner_no_robot_alert", "ou_mgr_1", "both") in sent_pairs
+    assert ("cleaner_no_robot_alert", "ou_sup_1", "both") in sent_pairs
+    assert ("cleaner_timeout_alert", "ou_mgr_1", "both") in sent_pairs
+    assert ("cleaner_timeout_alert", "ou_sup_1", "both") in sent_pairs

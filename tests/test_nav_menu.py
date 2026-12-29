@@ -43,9 +43,12 @@ class NavMenuTests(unittest.TestCase):
             ('href="/timeout"', "超时提醒"),
             ('href="/groups"', "群管理"),
             ('href="/score"', "超时评分"),
+            ('href="/notifications"', "通知管理"),
+            ('href="/admin/rules"', "统计规则"),
         ):
             self.assertIn(href, html)
             self.assertIn(label, html)
+        self.assertNotIn(">规则管理<", html)
         # DS 结构：.menu + .mi，当前页 .on（桌面下划线 / 抽屉 #e6f4ff+#1677ff 都由 DS 提供）
         self.assertIn('class="menu"', html)
         self.assertIn('aria-label="主导航"', html)
@@ -103,6 +106,20 @@ class NavMenuTests(unittest.TestCase):
             ub_pos = injected.find('id="mhero-userbar" class="ub-docked"')
             self.assertNotEqual(h_start, -1, f"{p.name} missing .ant-header")
             self.assertTrue(h_start < ub_pos < h_end, f"{p.name} userbar not docked inside .ant-header")
+
+    def test_rules_vs_notifications_boundary_and_confirm_modals(self):
+        """统计判定规则与通知管理职责正交、互有引导、停用与删除均有确认弹窗。"""
+        rules_html = read("templates/admin_rules.html")
+        notif_html = read("templates/notifications.html")
+        rules_js = read("static/js/admin-rules.js")
+        self.assertIn("<h1>统计判定规则</h1>", rules_html)
+        self.assertIn('href="/notifications"', rules_html)
+        self.assertIn('id="toggle-confirm"', rules_html)
+        self.assertIn("openToggleConfirm", rules_js)
+        self.assertIn("更新人：", rules_js)
+        self.assertNotIn("data-ds-back", notif_html)
+        self.assertIn('href="/admin/rules"', notif_html)
+        self.assertIn("统计判定规则", notif_html)
 
     def test_checkbox_and_radio_vertical_alignment(self):
         """页面所有可见复选框均走 flex 垂直居中，且不出现孤立无对齐复选框。"""
