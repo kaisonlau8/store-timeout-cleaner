@@ -10,9 +10,9 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=12">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=13">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=6">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=7">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/groups-list.css') }}?v=2">
 </head>
 <body>
@@ -129,7 +129,7 @@
 
                 <div class="stats-grid groups-tables">
                     <div class="stat-block">
-                        <div class="table-head"><h3>按售后区域</h3><span class="chart-hint table-hint">点击行可按该售后区域筛选</span></div>
+                        <div class="table-head"><h3>按售后区域</h3></div>
                         <div class="store-table-wrapper">
                             <table class="store-table" id="theater-table" data-ds-primary>
                                 <thead><tr><th data-card-title>售后区域</th><th>群数</th><th>门店数</th></tr></thead>
@@ -138,7 +138,7 @@
                         </div>
                     </div>
                     <div class="stat-block">
-                        <div class="table-head"><h3>按门店</h3><span class="chart-hint table-hint">点击售后区域可筛选</span></div>
+                        <div class="table-head"><h3>按门店</h3></div>
                         <div class="store-table-wrapper">
                             <table class="store-table" id="store-table" data-ds-primary>
                                 <thead><tr><th>排名</th><th data-card-title>门店</th><th>售后区域</th><th>群数</th><th>已拉机器人</th></tr></thead>
@@ -149,7 +149,7 @@
                 </div>
 
                 <div class="stat-block groups-unmatched">
-                    <div class="table-head"><h3>未归店群</h3><span class="chart-hint table-hint">群主部门缺门店或售后区域，无法归店</span></div>
+                    <div class="table-head"><h3>未归店群</h3></div>
                     <div class="store-table-wrapper">
                         <table class="store-table" id="unmatched-table">
                             <thead><tr><th data-card-title>群名</th><th>是否已拉机器人</th></tr></thead>
@@ -170,7 +170,7 @@
     </div>
     {% include '_footer.html' %}
     <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=2"></script>
-    <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=8"></script>
+    <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=9"></script>
     <script src="{{ url_for('static', filename='js/groups.js') }}?v=10"></script>
     <script src="{{ url_for('static', filename='js/groups-list.js') }}?v=8"></script>
     <script>{{ ds_cards()|safe }}</script>

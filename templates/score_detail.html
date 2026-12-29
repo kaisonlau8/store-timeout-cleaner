@@ -12,8 +12,8 @@
     <style>{{ ds_css()|safe }}</style>
     {% include '_range_assets.html' %}
     {% from '_range_picker.html' import picker with context %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=12">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=6">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=13">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=7">
     <style>
         .msg-cell { max-width: 420px; white-space: pre-wrap; word-break: break-word; }
         .score-note { margin: 0 0 12px; color: var(--color-text-secondary); font: var(--type-body-2); line-height: 1.6; }
@@ -31,7 +31,7 @@
         <header class="ant-page-header" data-ds-back="/score?start={{ start|urlencode }}&amp;end={{ end|urlencode }}{% if request.args.get('theater') %}&amp;theater={{ request.args.get('theater')|urlencode }}{% endif %}{% if request.args.get('q') %}&amp;q={{ request.args.get('q')|urlencode }}{% endif %}" data-ds-back-label="超时评分">
             <div class="ant-page-header-heading">
                 <h1>{{ detail.name if detail else '超时明细' }}</h1>
-                <div class="ant-page-header-sub">
+                <div class="detail-meta">
 {% if detail and detail.store %}
                         {{ detail.store.tier or '—' }} · {{ '%.2f'|format(detail.store.score) }} 分
                         · 原始 {{ detail.store.raw }} / 有效 {{ detail.store.valid }}
@@ -125,7 +125,7 @@
     </div>
     {% include '_footer.html' %}
     <script>{{ ds_cards()|safe }}</script>
-    <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=8"></script>
+    <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=9"></script>
     <script src="{{ url_for('static', filename='js/score.js') }}?v=5"></script>
 </body>
 </html>

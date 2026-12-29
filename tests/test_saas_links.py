@@ -272,7 +272,7 @@ def test_score_detail_members_context_and_header_links(score_client):
     assert params["q"] == ["甲"]
 
     # 页头 sub 不再以多余的分隔符开头，并有「门店详情」站内链接。
-    sub = html.split('<div class="ant-page-header-sub">', 1)[1].split("</div>", 1)[0]
+    sub = html.split('<div class="detail-meta">', 1)[1].split("</div>", 1)[0]
     sub_text = re.sub(r"<[^>]+>", "", sub).strip()
     assert not sub_text.startswith("·")
     assert "20-50% · 80.00 分" in sub_text
@@ -309,7 +309,7 @@ def test_coverage_store_links_to_score_and_accepts_start_end_alias(link_client):
     assert links == [expected]
     assert "超时评分<svg class=\"ai\" aria-hidden=\"true\"><use href=\"#i-right\"/></svg></a>" in html
 
-    sub = html.split('<div class="ant-page-header-sub">', 1)[1].split("</div>", 1)[0]
+    sub = html.split('<div class="detail-meta">', 1)[1].split("</div>", 1)[0]
     sub_text = re.sub(r"<[^>]+>", "", sub).strip()
     assert not sub_text.startswith("·")
     assert sub_text.startswith("华东战区")
@@ -587,21 +587,21 @@ console.log('ok');
 
 def test_static_asset_cache_versions_are_consistent():
     expected = {
-        "style.css": "12",
+        "style.css": "13",
         "antd-feedback.css": "3",
         "range-picker.css": "4",
         "range-picker.js": "2",
-        "admin-rules.css": "9",
-        "stc-detail.css": "6",
-        "stc-detail.js": "8",
+        "admin-rules.css": "10",
+        "stc-detail.css": "7",
+        "stc-detail.js": "9",
         "groups.js": "10",
         "groups-list.css": "2",
         "groups-list.js": "8",
         "group.js": "4",
         "store-page.js": "1",
-        "timeout.js": "18",
+        "timeout.js": "19",
         "score.js": "5",
-        "admin-rules.js": "11",
+        "admin-rules.js": "12",
     }
     templates = list((ROOT / "templates").glob("*.html"))
     for asset, version in expected.items():

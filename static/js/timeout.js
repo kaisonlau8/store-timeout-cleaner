@@ -591,19 +591,20 @@
 
             const ctx = document.getElementById('timeout-chart');
             if (typeof Chart === 'undefined') {
-                if (chartHintEl) chartHintEl.textContent = '图表库未加载，门店明细仍可查看';
+                if (chartHintEl) { chartHintEl.hidden = false; chartHintEl.textContent = '图表库未加载，门店明细仍可查看'; }
                 return;
             }
 
             if (chartHintEl) {
-                if (!spec.labels.length) {
-                    chartHintEl.textContent = '当前筛选范围内暂无趋势数据。';
-                } else if (!spec.datasets.length) {
-                    chartHintEl.textContent = '请在上方勾选至少一个 KPI 指标或计算规则。';
+                if (!spec.labels.length || !spec.datasets.length) {
+                    chartHintEl.hidden = true;
+                    chartHintEl.textContent = '';
                 } else if (spec.isSinglePoint) {
-                    chartHintEl.textContent = '当前仅含单个周期（' + spec.labels[0] + '），自动以柱状图展示对比；可自选上方 KPI 与规则。';
+                    chartHintEl.hidden = false;
+                    chartHintEl.textContent = '单周期对比：' + spec.labels[0];
                 } else {
-                    chartHintEl.textContent = '实线为汇总 KPI，虚线为各规则触发次数；可自选上方指标与规则。';
+                    chartHintEl.hidden = true;
+                    chartHintEl.textContent = '';
                 }
             }
 

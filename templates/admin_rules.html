@@ -8,9 +8,9 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=12">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=13">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-rules.css') }}?v=9">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-rules.css') }}?v=10">
 </head>
 <body>
     {{ ds_sprite()|safe }}
@@ -23,7 +23,6 @@
         <header class="ant-page-header" data-ds-back="/timeout" data-ds-back-label="超时提醒">
             <div class="ant-page-header-heading">
                 <h1>统计判定规则</h1>
-                <div class="ant-page-header-sub">仅用于配置客户群未回复超时判定阈值、生效时段与 KPI 评分口径，不发送飞书通知；修改后自生效日起自动重算。如需配置周报推送或飞书督办，请前往 <a href="/notifications">通知管理</a>。</div>
             </div>
             <div class="ant-page-header-actions rules-actions">
                 <button type="button" class="ant-btn" id="btn-recompute"><svg class="ai" aria-hidden="true"><use href="#i-reload"/></svg><span data-btn-label>全部重算</span></button>
@@ -47,7 +46,6 @@
                     <tbody><tr><td colspan="8" class="cl-muted" style="text-align:center">加载中</td></tr></tbody>
                 </table>
             </div>
-            <p class="chart-hint">客户在规则时段内发言，且截止时刻（须在时段内）前同群无企业成员回复，记一次超时。同一消息命中多条规则只计一次，经规则过滤及智能复核后，剔除项不计入评分。</p>
         </div>
 
         <div class="stat-block" id="last-run-block" hidden>
@@ -60,21 +58,22 @@
     <div class="rule-modal" id="rule-modal" role="dialog" aria-modal="true" aria-labelledby="rule-title" hidden>
         <div class="rule-modal-head"><h2 id="rule-title">新建规则</h2><button type="button" class="rule-x ds-close" id="rule-x" aria-label="关闭"><svg class="ai" aria-hidden="true"><use href="#i-close"/></svg></button></div>
         <form id="rule-form" class="rule-form" novalidate>
-            <label>规则名称<input name="name" maxlength="60" required placeholder="如 30 分钟未回复预警"></label>
-            <label>超时分钟<input name="minutes" type="number" min="1" max="240" required></label>
-            <fieldset><legend>生效星期</legend><div class="day-pills" id="day-pills">
-                {% for d, t in [(1,'一'),(2,'二'),(3,'三'),(4,'四'),(5,'五'),(6,'六'),(7,'日')] %}<label class="day-pill"><input type="checkbox" name="days" value="{{ d }}"><span>周{{ t }}</span></label>{% endfor %}
-            </div></fieldset>
-            <div class="rule-row2">
-                <label>开始时间<input name="start" type="time" required></label>
-                <label>结束时间<input name="end" type="time" required></label>
+            <div class="rule-form-body">
+                <label>规则名称<input name="name" maxlength="60" required placeholder="如 30 分钟未回复预警"></label>
+                <label>超时分钟<input name="minutes" type="number" min="1" max="240" required></label>
+                <fieldset><legend>生效星期</legend><div class="day-pills" id="day-pills">
+                    {% for d, t in [(1,'一'),(2,'二'),(3,'三'),(4,'四'),(5,'五'),(6,'六'),(7,'日')] %}<label class="day-pill"><input type="checkbox" name="days" value="{{ d }}"><span>周{{ t }}</span></label>{% endfor %}
+                </div></fieldset>
+                <div class="rule-row2">
+                    <label>开始时间<input name="start" type="time" required></label>
+                    <label>结束时间<input name="end" type="time" required></label>
+                </div>
+                <label>生效日期<input name="effective_from" type="date" required></label>
+                <label class="ant-checkbox rule-check"><input type="checkbox" name="enabled" checked><span>启用</span></label>
+                <label class="ant-checkbox rule-check"><input type="checkbox" name="counts_for_kpi" checked><span>计入 KPI / 评分</span></label>
+                <label>备注<input name="note" maxlength="200" placeholder="可选"></label>
+                <p class="error-msg" id="rule-error" hidden></p>
             </div>
-            <label>生效日期<input name="effective_from" type="date" required></label>
-            <p class="cl-muted rule-tip" id="rule-tip">修改时：生效日之前的历史仍按旧版本计算；生效日早于等于当前版本时直接覆盖当前版本。</p>
-            <label class="ant-checkbox rule-check"><input type="checkbox" name="enabled" checked><span>启用</span></label>
-            <label class="ant-checkbox rule-check"><input type="checkbox" name="counts_for_kpi" checked><span>计入 KPI / 评分（不勾选则只在超时机器人中展示）</span></label>
-            <label>备注<input name="note" maxlength="200" placeholder="可选"></label>
-            <p class="error-msg" id="rule-error" hidden></p>
             <div class="rule-modal-foot">
                 <button type="button" class="ant-btn" id="rule-cancel">取消</button>
                 <button type="submit" class="ant-btn ant-btn-primary" id="rule-save"><span data-btn-label>保存并重算</span></button>
@@ -122,7 +121,7 @@
     </div>
     {% include '_footer.html' %}
     <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=2"></script>
-    <script src="{{ url_for('static', filename='js/admin-rules.js') }}?v=11"></script>
+    <script src="{{ url_for('static', filename='js/admin-rules.js') }}?v=12"></script>
     <script>{{ ds_cards()|safe }}</script>
 </body>
 </html>

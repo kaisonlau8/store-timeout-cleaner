@@ -479,8 +479,34 @@ def _norm_store_key(name) -> str:
     return re.sub(r"\s+", "", text)
 
 
-def _load_contacts_recipients(contacts_path=None) -> dict[str, list[dict]]:
-    """读取猛士联络人共享目录，按门店与全局角色汇总接收人（缺省静默返回空）。"""
+def _load_contacts_recipients(contacts_path=None, *, national_path=None) -> dict[str, list[dict]]:
+    """读取猛士联络人共享目录与本系统全国收件人配置，按门店与全局角色汇总接收人。"""
+    from national_recipients import NationalRecipientStore
+
+    by_store: dict[str, list[dict]] = {}
+    all_recipients: list[dict] = []
+    seen_all: set[tuple[str, str]] = set()
+    national_recipients: list[dict] = []
+
+    try:
+        nr_store = NationalRecipientStore(national_path, contacts_path=contacts_path)
+        for nr in nr_store.list_delivery():
+            rec = {
+                "name": nr["name"],
+                "role": "national",
+                "phone": nr.get("phone") or "",
+                "open_id": nr.get("open_id") or "",
+                "store": "",
+                "region": "全国",
+            }
+            national_recipients.append(rec)
+            k = ("national", rec["open_id"] or rec["phone"])
+            if k not in seen_all:
+                seen_all.add(k)
+                all_recipients.append(rec)
+    except Exception:
+        logger.warning("读取全国收件人配置失败，跳过全国收件人解析")
+
     path = None
     if contacts_path:
         p = Path(contacts_path).expanduser()
@@ -497,16 +523,13 @@ def _load_contacts_recipients(contacts_path=None) -> dict[str, list[dict]]:
             if default_p.is_file():
                 path = default_p
     if path is None:
-        return {"by_store": {}, "all": []}
+        return {"by_store": by_store, "all": all_recipients, "national": national_recipients}
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except Exception:
         logger.warning("读取联络人导出文件失败，跳过目录接收人解析")
-        return {"by_store": {}, "all": []}
+        return {"by_store": by_store, "all": all_recipients, "national": national_recipients}
 
-    by_store: dict[str, list[dict]] = {}
-    all_recipients: list[dict] = []
-    seen_all: set[tuple[str, str]] = set()
     for s in payload.get("stores") or []:
         if not isinstance(s, dict):
             continue
@@ -547,7 +570,7 @@ def _load_contacts_recipients(contacts_path=None) -> dict[str, list[dict]]:
         _add("supervisor", s.get("supervisor"))
         if skey and store_recs:
             by_store[skey] = store_recs
-    return {"by_store": by_store, "all": all_recipients}
+    return {"by_store": by_store, "all": all_recipients, "national": national_recipients}
 
 
 def _build_weekly_context(report: dict) -> dict[str, str]:
@@ -563,7 +586,7 @@ def _build_weekly_context(report: dict) -> dict[str, str]:
     }
 
 
-def dispatch_alert_rules(report, *, notify_store, download_url="", contacts_path=None, dry_run=False):
+def dispatch_alert_rules(report, *, notify_store, download_url="", contacts_path=None, national_path=None, dry_run=False):
     """按「通知管理」配置分发门店级异常督办规则（新增未配机器人群、门店有效超时达阈值）。"""
     summary = {"no_robot_dispatched": 0, "timeout_dispatched": 0}
     if notify_store is None:
@@ -580,7 +603,7 @@ def dispatch_alert_rules(report, *, notify_store, download_url="", contacts_path
     if not no_robot_rules and not timeout_rules:
         return summary
 
-    contacts = _load_contacts_recipients(contacts_path)
+    contacts = _load_contacts_recipients(contacts_path, national_path=national_path)
     base_ctx = _build_weekly_context(report)
     week = report.get("week_start") or ""
 
@@ -601,13 +624,16 @@ def dispatch_alert_rules(report, *, notify_store, download_url="", contacts_path
                     item["sample_group"] = str(row.get("group_name") or "").strip() or "未命名客户群"
         for rule in no_robot_rules:
             threshold = max(1, int((rule.get("trigger_params") or {}).get("threshold") or 1))
+            rule_roles = set(rule.get("recipient_roles") or [])
             for sname in sorted(by_store):
                 st = by_store[sname]
                 if st["no_robot"] < threshold:
                     continue
-                recs = contacts["by_store"].get(_norm_store_key(sname), [])
+                recs = list(contacts["by_store"].get(_norm_store_key(sname), []))
+                if not rule_roles or "national" in rule_roles:
+                    recs.extend(contacts.get("national") or [])
                 has_direct = bool(recs) or bool(rule.get("custom_recipients")) or (
-                    "group" in (rule.get("recipient_roles") or []) and bool(str(rule.get("group_target") or "").strip())
+                    "group" in rule_roles and bool(str(rule.get("group_target") or "").strip())
                 )
                 if not has_direct:
                     continue
@@ -638,14 +664,17 @@ def dispatch_alert_rules(report, *, notify_store, download_url="", contacts_path
         store_rows = (report.get("timeout") or {}).get("by_store") or []
         for rule in timeout_rules:
             threshold = max(1, int((rule.get("trigger_params") or {}).get("threshold") or 3))
+            rule_roles = set(rule.get("recipient_roles") or [])
             for st in store_rows:
                 sname = str(st.get("store") or "").strip()
                 valid = int(st.get("valid") or 0)
                 if not sname or valid < threshold:
                     continue
-                recs = contacts["by_store"].get(_norm_store_key(sname), [])
+                recs = list(contacts["by_store"].get(_norm_store_key(sname), []))
+                if not rule_roles or "national" in rule_roles:
+                    recs.extend(contacts.get("national") or [])
                 has_direct = bool(recs) or bool(rule.get("custom_recipients")) or (
-                    "group" in (rule.get("recipient_roles") or []) and bool(str(rule.get("group_target") or "").strip())
+                    "group" in rule_roles and bool(str(rule.get("group_target") or "").strip())
                 )
                 if not has_direct:
                     continue
@@ -675,7 +704,7 @@ def dispatch_alert_rules(report, *, notify_store, download_url="", contacts_path
 
 def run_weekly_report(week_start=None, *, dry_run=None, force=False, state_path=None,
                       chat_store_json=None, metrics_jsonl=None, timeout_summary_json=None,
-                      db_path=None, out_dir=None, config_path=None, contacts_path=None):
+                      db_path=None, out_dir=None, config_path=None, contacts_path=None, national_path=None):
     cfg = load_config(config_path)
     dry_run = cfg["dry_run"] if dry_run is None else dry_run
     if type(dry_run) is not bool or type(force) is not bool:
@@ -812,8 +841,10 @@ def run_weekly_report(week_start=None, *, dry_run=None, force=False, state_path=
 
                     if is_heroclaw_enabled():
                         dir_recipients = []
-                        if set(recipient_roles) & {"supervisor", "store"}:
-                            dir_recipients = _load_contacts_recipients(contacts_path)["all"]
+                        if set(recipient_roles) & {"supervisor", "store", "national"}:
+                            dir_recipients = _load_contacts_recipients(
+                                contacts_path, national_path=national_path
+                            )["all"]
                         has_people = bool(notify_rule.get("custom_recipients")) or bool(dir_recipients)
                         if has_people:
                             rule_without_group = {**notify_rule, "group_target": ""}
@@ -834,6 +865,7 @@ def run_weekly_report(week_start=None, *, dry_run=None, force=False, state_path=
                     notify_store=notify_store,
                     download_url=download_url,
                     contacts_path=contacts_path,
+                    national_path=national_path,
                     dry_run=False,
                 )
         except Exception:

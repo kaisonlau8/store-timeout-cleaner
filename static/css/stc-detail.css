@@ -9,7 +9,7 @@
 .sd-x,.sd-back{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border:0;background:transparent;border-radius:var(--radius-lg);cursor:pointer;font-size:18px;line-height:1;color:var(--color-foreground-icon-secondary)}
 @media (hover: hover){.sd-x:hover,.sd-back:hover{background:var(--color-background-primary-hover);color:var(--color-text-primary)}}
 .sd-content{flex:1;min-height:0}
-.sd-body{height:100%;overflow:auto;padding:16px 20px 24px;-webkit-overflow-scrolling:touch}
+.sd-body{height:100%;overflow:auto;overscroll-behavior:contain;padding:16px 20px 24px;-webkit-overflow-scrolling:touch}
 .sd-sub{color:var(--color-text-secondary);font:var(--type-body-2);margin:0 0 10px}
 .sd-list{list-style:none;margin:0;padding:0}
 .sd-item{border:1px solid var(--color-border-button-default);border-radius:var(--radius-2xl);padding:12px;margin-bottom:8px;background:var(--color-background-primary-default)}
@@ -43,7 +43,7 @@ th.col-nowrap,td.col-nowrap{white-space:nowrap}
 .sd-clickable:hover h4,.sd-clickable:hover .value{color:var(--color-button-ghost-foreground)}
 a.sd-num,button.sd-num{color:var(--color-button-ghost-foreground);background:none;border:0;padding:0;font:inherit;cursor:pointer}
 a.sd-num:hover,button.sd-num:hover{text-decoration:underline}
-body.sd-lock{overflow:hidden}
+html.sd-lock,body.sd-lock{overflow:hidden}
 @media (max-width:600px){.sd-body{padding:10px 12px 24px}.sd-head{padding:12px}}
 @media (max-width:860px){.sd-back{width:40px;height:40px;line-height:40px}}
 .sd-quote{display:block;background:var(--color-background-secondary-default);border-radius:var(--radius-lg);padding:6px 10px;color:var(--color-text-primary);white-space:pre-wrap;word-break:break-word;line-height:1.5}

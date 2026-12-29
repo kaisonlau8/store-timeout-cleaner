@@ -12,9 +12,9 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=12">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=13">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=6">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=7">
     <style>
         .summary-cards.group-metrics .value { font-size: 26px; }
         .summary-cards.group-metrics .value.group-latest { font-size: 15px; font-weight: 500; }
@@ -39,7 +39,7 @@
         <header class="ant-page-header" data-ds-back="{{ back_href }}" data-ds-back-label="{{ back_label }}">
             <div class="ant-page-header-heading">
                 <h1>{% if info %}{{ info.group_name or '未命名客户群' }}{% else %}群详情{% endif %}</h1>
-                <div class="ant-page-header-sub">
+                <div class="detail-meta">
 {% if info %}
                     {% if info.store %}<a class="store-link" href="{{ back_href }}">{{ info.store }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}未归店{% endif %}
                     · {% if info.theater %}<a class="store-link" href="{{ theater_href(info.theater, start, end) }}">{{ info.theater }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}未归属区域{% endif %}
@@ -154,7 +154,6 @@
         </div>
 
         <div class="store-table-wrapper ds-collapse" id="group-members" data-ds-title="群成员" data-ds-count="—" data-room-id="{{ info.room_id }}">
-            <p class="cl-muted" data-members-hint>展开后加载群成员。</p>
             <div data-members-body></div>
         </div>
 {% endif %}

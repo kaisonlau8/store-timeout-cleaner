@@ -139,6 +139,11 @@ document.addEventListener('DOMContentLoaded', () => {
     let kpiConfirmedKey = null;
     let modalSession = 0;
     let submitInFlight = false;
+    function syncModalScrollLock() {
+        const anyOpen = !($('rule-modal').hidden && $('kpi-confirm').hidden && $('delete-confirm').hidden && $('toggle-confirm').hidden);
+        document.documentElement.classList.toggle('rule-modal-lock', anyOpen);
+        document.body.classList.toggle('rule-modal-lock', anyOpen);
+    }
     function openModal(i) {
         modalSession += 1;
         if (!$('kpi-confirm').hidden) finishKpiConfirm(false);
@@ -151,9 +156,11 @@ document.addEventListener('DOMContentLoaded', () => {
         form.start.value = c.start_time; form.end.value = c.end_time;
         form.effective_from.value = editing ? today() : today();
         form.enabled.checked = !!c.enabled; form.counts_for_kpi.checked = c.counts_for_kpi !== false; form.note.value = c.note || '';
-        $('rule-tip').hidden = !editing;
+        const tipEl = $('rule-tip');
+        if (tipEl) tipEl.hidden = !editing;
         $('rule-error').hidden = true;
         $('rule-mask').hidden = false; $('rule-modal').hidden = false;
+        syncModalScrollLock();
         requestAnimationFrame(() => { $('rule-mask').classList.add('on'); $('rule-modal').classList.add('on'); });
         form.name.focus();
     }
@@ -164,8 +171,8 @@ document.addEventListener('DOMContentLoaded', () => {
         form.removeAttribute('inert');
         const mask = $('rule-mask'), modal = $('rule-modal');
         mask.classList.remove('on'); modal.classList.remove('on');
-        if (matchMedia('(prefers-reduced-motion: reduce)').matches) { mask.hidden = true; modal.hidden = true; return; }
-        setTimeout(() => { mask.hidden = true; modal.hidden = true; }, 200);
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) { mask.hidden = true; modal.hidden = true; syncModalScrollLock(); return; }
+        setTimeout(() => { mask.hidden = true; modal.hidden = true; syncModalScrollLock(); }, 200);
     }
 
     let confirmResolve = null;
@@ -173,6 +180,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const mask = $('kpi-confirm-mask'), modal = $('kpi-confirm');
         mask.classList.remove('on'); modal.classList.remove('on');
         mask.hidden = true; modal.hidden = true;
+        syncModalScrollLock();
         form.inert = false;
         form.removeAttribute('inert');
         const resolve = confirmResolve;
@@ -187,6 +195,7 @@ document.addEventListener('DOMContentLoaded', () => {
             form.setAttribute('inert', '');
             $('kpi-confirm-mask').hidden = false;
             $('kpi-confirm').hidden = false;
+            syncModalScrollLock();
             requestAnimationFrame(() => {
                 $('kpi-confirm-mask').classList.add('on');
                 $('kpi-confirm').classList.add('on');
@@ -252,6 +261,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('delete-confirm-content').textContent = '删除后将移除该规则及其全部历史版本，并自动重算受影响日期的超时统计。';
         $('delete-confirm-mask').hidden = false;
         $('delete-confirm').hidden = false;
+        syncModalScrollLock();
         requestAnimationFrame(() => {
             $('delete-confirm-mask').classList.add('on');
             $('delete-confirm').classList.add('on');
@@ -264,6 +274,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('delete-confirm').classList.remove('on');
         $('delete-confirm-mask').hidden = true;
         $('delete-confirm').hidden = true;
+        syncModalScrollLock();
     }
 
     let togglingRule = null;
@@ -273,6 +284,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('toggle-confirm-content').textContent = '停用后自今日起该规则不再计入新超时，并自动重算受影响日期的统计数据。';
         $('toggle-confirm-mask').hidden = false;
         $('toggle-confirm').hidden = false;
+        syncModalScrollLock();
         requestAnimationFrame(() => {
             $('toggle-confirm-mask').classList.add('on');
             $('toggle-confirm').classList.add('on');
@@ -285,6 +297,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('toggle-confirm').classList.remove('on');
         $('toggle-confirm-mask').hidden = true;
         $('toggle-confirm').hidden = true;
+        syncModalScrollLock();
     }
 
     document.querySelector('#rules-table').addEventListener('click', async (ev) => {

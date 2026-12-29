@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=12">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=13">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
     <style>
         .theater-summary { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -46,13 +46,6 @@
         <header class="ant-page-header" data-ds-back="{{ back_href }}" data-ds-back-label="拉群覆盖">
             <div class="ant-page-header-heading">
                 <h1>{{ theater }}</h1>
-                <div class="ant-page-header-sub">
-                    {% if not_found %}
-                        未知售后区域 · 没有找到该售后区域下的门店或客户群
-                    {% else %}
-                        售后区域概况 · {{ start }} ~ {{ end }}
-                    {% endif %}
-                </div>
             </div>
         </header>
 
@@ -75,12 +68,10 @@
             <div class="card">
                 <h4>门店数</h4>
                 <div class="big-number">{{ summary.store_count }}</div>
-                <div class="sub-stat">该售后区域下有客户群的门店</div>
             </div>
             <div class="card">
                 <h4>群总数</h4>
                 <div class="big-number">{{ summary.group_count }}</div>
-                <div class="sub-stat">纳入该售后区域归属的客户群</div>
             </div>
             <div class="card">
                 <h4>已拉机器人群数</h4>
@@ -107,7 +98,6 @@
         <div class="stat-block store-block">
             <div class="table-head">
                 <h2>门店明细</h2>
-                <span class="chart-hint">按计入 KPI 超时倒序</span>
             </div>
             <div class="store-table-wrapper">
                 <table class="store-table theater-table" data-ds-primary>

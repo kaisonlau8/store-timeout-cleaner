@@ -12,9 +12,9 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=12">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=13">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=6">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=7">
     <style>
         .group-more { margin: 10px 0 2px; text-align: center; }
         .group-more .filter-btn { padding: 6px 18px; font-size: 13px; align-self: center; }
@@ -33,7 +33,7 @@
         <header class="ant-page-header" data-ds-back="{{ back_href }}" data-ds-back-label="拉群覆盖">
             <div class="ant-page-header-heading">
                 <h1>{{ detail.store if detail else (name or '门店拉群明细') }}</h1>
-                <div class="ant-page-header-sub">
+                <div class="detail-meta">
 {% if detail %}
                         {% if detail.theater %}<a class="store-link" href="{{ theater_href(detail.theater, filters.date_from, filters.date_to) }}">{{ detail.theater }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}未归属区域{% endif %}
                         · 群总数 {{ detail.group_count }}
@@ -114,7 +114,6 @@
         </form>
         </div>
         </details>
-        <p class="chart-hint">上方统计为门店全部群数；下方名单与超时记录按条件筛选，起止日期均包含当天。创建日期未知的群在日期筛选时仍显示。</p>
         {% if detail.snapshot_only %}<p class="chart-hint">该门店数据来自最近一次汇总，群名单同步完成后即可查看明细。</p>{% endif %}
 
         <details class="ant-collapse store-collapse stat-block coverage-groups" id="pending-groups">
@@ -199,7 +198,7 @@
       if (f && window.matchMedia('(max-width: 860px)').matches) f.removeAttribute('open');
     })();
     </script>
-    <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=8"></script>
+    <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=9"></script>
     <script>{{ ds_cards()|safe }}</script>
     <script src="{{ url_for('static', filename='js/store-page.js') }}?v=1"></script>
 </body>

@@ -34,6 +34,7 @@ from group_keyword import (
 )
 from group_query import group_events, group_info, local_context
 import groups_client
+from national_recipients import NationalRecipientStore, render_national_recipients_panel
 from scrm_client import ScrmError
 from scrm_sync import sync_from_scrm
 from score_query import build_theater_report
@@ -264,12 +265,16 @@ def _is_admin() -> bool:
     return getattr(s, "role", "") == "admin"
 
 
+_national_recipients_store = NationalRecipientStore()
+
+
 def _actor() -> str:
     from flask import g
     s = getattr(g, "mhero_session", None)
-    return (
+    raw = (
         getattr(s, "display", "") or getattr(s, "dn", "") or getattr(s, "name", "") or "admin"
     ) if s else "admin"
+    return _national_recipients_store.resolve_name(raw)
 
 
 @app.context_processor
@@ -950,6 +955,10 @@ def admin_rules_list():
     conn = timeout_algo.open_db(ROOT, db_path=_db_path())
     try:
         rules = timeout_algo.list_rules(conn)
+        for grp in rules:
+            for ver in [grp.get("current"), *(grp.get("history") or [])]:
+                if isinstance(ver, dict) and ver.get("updated_by"):
+                    ver["updated_by"] = _national_recipients_store.resolve_name(ver["updated_by"])
         from timeout_store import get_meta
         last = get_meta(conn, "last_run")
         days = conn.execute("SELECT MIN(day), MAX(day), COUNT(*) FROM chat_msg_day").fetchone()
@@ -1294,10 +1303,66 @@ try:
         ),
         can_edit_fn=lambda: _can_edit_cleaner_notify(),
         actor_fn=lambda: _actor(),
+        extra_top_html_fn=lambda: render_national_recipients_panel(
+            _national_recipients_store,
+            can_edit=_can_edit_cleaner_notify(),
+        ),
     )
 except Exception:
     logging.exception("初始化通知管理模块失败")
     _cleaner_notify_store = None
+
+
+@app.get("/api/national-recipients")
+def api_national_recipients_list():
+    can_edit = _can_edit_cleaner_notify() if "_can_edit_cleaner_notify" in globals() else _is_admin()
+    return jsonify({
+        "ok": True,
+        "can_edit": can_edit,
+        "items": _national_recipients_store.list_public(),
+        "staff_options": _national_recipients_store.list_staff_options() if can_edit else [],
+    })
+
+
+@app.post("/api/national-recipients")
+def api_national_recipients_save():
+    can_edit = _can_edit_cleaner_notify() if "_can_edit_cleaner_notify" in globals() else _is_admin()
+    if not can_edit:
+        return jsonify({"ok": False, "error": "当前账号无权修改全国收件人"}), 403
+    payload = request.get_json(silent=True) or {}
+    try:
+        item = _national_recipients_store.upsert(payload, actor=_actor())
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    except KeyError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 404
+    return jsonify({"ok": True, "item": item, "items": _national_recipients_store.list_public()})
+
+
+@app.post("/api/national-recipients/<rid>/toggle")
+def api_national_recipients_toggle(rid):
+    can_edit = _can_edit_cleaner_notify() if "_can_edit_cleaner_notify" in globals() else _is_admin()
+    if not can_edit:
+        return jsonify({"ok": False, "error": "当前账号无权修改全国收件人"}), 403
+    payload = request.get_json(silent=True)
+    enabled = bool(payload["enabled"]) if isinstance(payload, dict) and "enabled" in payload else None
+    try:
+        item = _national_recipients_store.toggle(rid, enabled=enabled, actor=_actor())
+    except KeyError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 404
+    return jsonify({"ok": True, "item": item, "items": _national_recipients_store.list_public()})
+
+
+@app.route("/api/national-recipients/<rid>", methods=["DELETE"])
+@app.post("/api/national-recipients/<rid>/delete")
+def api_national_recipients_delete(rid):
+    can_edit = _can_edit_cleaner_notify() if "_can_edit_cleaner_notify" in globals() else _is_admin()
+    if not can_edit:
+        return jsonify({"ok": False, "error": "当前账号无权修改全国收件人"}), 403
+    ok = _national_recipients_store.delete(rid, actor=_actor())
+    if not ok:
+        return jsonify({"ok": False, "error": "未找到对应的全国收件人"}), 404
+    return jsonify({"ok": True, "items": _national_recipients_store.list_public()})
 
 
 if __name__ == "__main__":

@@ -96,7 +96,6 @@ def test_group_dates_inclusive_and_unknown_visible(store_client):
     pending = section(html, "pending-groups")
     assert "交付服务群" in pending and "未知日期群" in pending
     assert "六月服务群" not in pending
-    assert "创建日期未知的群在日期筛选时仍显示" in html
     assert "msg-next" in section(html, "timeout-events")
     html = body(client, group_from="2026-06-01")
     assert LONG_NAME not in section(html, "robot-groups")

@@ -108,18 +108,24 @@ class NavMenuTests(unittest.TestCase):
             self.assertTrue(h_start < ub_pos < h_end, f"{p.name} userbar not docked inside .ant-header")
 
     def test_rules_vs_notifications_boundary_and_confirm_modals(self):
-        """统计判定规则与通知管理职责正交、互有引导、停用与删除均有确认弹窗。"""
+        """所有页面无解释性副标题、弹窗具备滚动锁与内部滚动链、停用与删除均有确认弹窗。"""
+        for path in sorted((ROOT / "templates").glob("*.html")):
+            html = path.read_text(encoding="utf-8")
+            self.assertNotIn("ant-page-header-sub", html, f"{path.name} still has ant-page-header-sub")
         rules_html = read("templates/admin_rules.html")
         notif_html = read("templates/notifications.html")
         rules_js = read("static/js/admin-rules.js")
+        rules_css = read("static/css/admin-rules.css")
         self.assertIn("<h1>统计判定规则</h1>", rules_html)
-        self.assertIn('href="/notifications"', rules_html)
+        self.assertIn('class="rule-form-body"', rules_html)
         self.assertIn('id="toggle-confirm"', rules_html)
         self.assertIn("openToggleConfirm", rules_js)
+        self.assertIn("syncModalScrollLock", rules_js)
         self.assertIn("更新人：", rules_js)
+        self.assertIn("overscroll-behavior:contain", rules_css)
+        self.assertIn("html.rule-modal-lock,body.rule-modal-lock", rules_css)
         self.assertNotIn("data-ds-back", notif_html)
-        self.assertIn('href="/admin/rules"', notif_html)
-        self.assertIn("统计判定规则", notif_html)
+        self.assertNotIn("scope-guide", notif_html)
 
     def test_checkbox_and_radio_vertical_alignment(self):
         """页面所有可见复选框均走 flex 垂直居中，且不出现孤立无对齐复选框。"""

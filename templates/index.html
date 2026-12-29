@@ -10,7 +10,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=12">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=13">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
 </head>
 <body>
@@ -25,9 +25,6 @@
         <header class="ant-page-header">
             <div class="ant-page-header-heading">
                 <h1>拉群覆盖</h1>
-                {% if data %}
-                <div class="ant-page-header-sub">数据更新：{{ data.updated_at }}</div>
-                {% endif %}
             </div>
             {% if has_data %}<div class="ant-page-header-actions"><a class="ant-btn" data-antd-export data-loading-text="导出中" href="/api/export-all{% if coverage.qs %}?{{ coverage.qs }}{% endif %}" title="序号｜店名｜全量群数｜拉机器人群数｜拉群率｜剩余待拉群数"><svg class="ai" aria-hidden="true"><use href="#i-download"/></svg><span data-btn-label>导出总表 CSV</span></a></div>{% endif %}
         </header>
@@ -117,7 +114,6 @@
                 </div>
                 <button class="filter-btn" type="submit">查询</button>
             </form>
-            <p class="chart-hint">售后区域、门店分群与门店可同时筛选；点击门店名称可查看未拉入机器人的客户群。</p>
 
             {% macro coverage_table(rows, marker) %}
             <div class="store-table-wrapper">

@@ -30,13 +30,17 @@ window.stcKpiTag = function (name) {
         ensure(); stack.push(render);
         backBtn.hidden = stack.length < 2;
         titleEl.textContent = title;
-        mask.hidden = false; drawer.hidden = false; document.body.classList.add('sd-lock');
+        mask.hidden = false; drawer.hidden = false;
+        document.documentElement.classList.add('sd-lock');
+        document.body.classList.add('sd-lock');
         requestAnimationFrame(function () { mask.classList.add('on'); drawer.classList.add('on'); });
         bodyEl.scrollTop = 0;
     }
     function close() {
         if (!drawer) return; stack = [];
-        mask.classList.remove('on'); drawer.classList.remove('on'); document.body.classList.remove('sd-lock');
+        mask.classList.remove('on'); drawer.classList.remove('on');
+        document.documentElement.classList.remove('sd-lock');
+        document.body.classList.remove('sd-lock');
         setTimeout(function () { mask.hidden = true; drawer.hidden = true; }, 250);
     }
     function loading() { bodyEl.innerHTML = '<div class="ds-skeleton-block" style="height:16px;margin:12px 0;width:60%"></div><div class="ds-skeleton-block" style="height:16px;margin:12px 0"></div><div class="ds-skeleton-block" style="height:16px;margin:12px 0;width:82%"></div>'; }
