@@ -176,6 +176,86 @@ def run_timeout_sync(**kw):
         _release_sync_lock(lock_fh)
 
 
+_GROUPS_WATCH_LOCK = threading.Lock()
+_GROUPS_WATCH_STATE = {"checked_at": 0.0, "sig": None, "running": False}
+
+
+def maybe_refresh_from_groups_export(*, min_interval: float = 5.0, async_run: bool = True) -> bool:
+    """当 MHERO_GROUPS_EXPORT_PATH 的 store_groups.json 更新时，轻量重算本地门店归属与 data.json。
+
+    仅在显式配置 MHERO_GROUPS_EXPORT_PATH 且目标 timeout.db 存在时启用；按 mtime 节流，不阻塞页面请求。
+    """
+    raw = os.environ.get("MHERO_GROUPS_EXPORT_PATH", "").strip()
+    if not raw or os.environ.get("MHERO_GROUPS_DISABLE", "").strip() in ("1", "true", "yes"):
+        return False
+    db_file = _db_path()
+    if not db_file or not os.path.isfile(db_file):
+        return False
+    import time as _time
+    from pathlib import Path as _Path
+
+    now_mono = _time.monotonic()
+    with _GROUPS_WATCH_LOCK:
+        if _GROUPS_WATCH_STATE["running"]:
+            return False
+        if min_interval > 0 and (now_mono - float(_GROUPS_WATCH_STATE["checked_at"])) < min_interval:
+            return False
+        _GROUPS_WATCH_STATE["checked_at"] = now_mono
+        try:
+            gp = _Path(raw).expanduser()
+            st = gp.stat()
+            if not gp.is_file():
+                return False
+            sig = (str(gp), st.st_mtime_ns, st.st_size)
+        except OSError:
+            return False
+        if sig == _GROUPS_WATCH_STATE["sig"]:
+            return False
+        _GROUPS_WATCH_STATE["running"] = True
+
+    def _worker() -> None:
+        ok = False
+        try:
+            lock_fh = _acquire_sync_lock()
+            try:
+                from scripts.clean_stores_and_regions import clean_database
+
+                data_p = _Path(DATA_FILE) if DATA_FILE else None
+                clean_database(
+                    _Path(db_file),
+                    groups_export=_Path(sig[0]),
+                    data_json_path=data_p,
+                    backup_dir=None,
+                    dry_run=False,
+                )
+                ok = True
+            finally:
+                _release_sync_lock(lock_fh)
+        except ScrmError:
+            # 正在跑 SCRM 同步时直接跳过，等下次检查
+            pass
+        except Exception:
+            logging.exception("auto refresh from store_groups.json failed")
+        finally:
+            with _GROUPS_WATCH_LOCK:
+                if ok:
+                    _GROUPS_WATCH_STATE["sig"] = sig
+                _GROUPS_WATCH_STATE["running"] = False
+
+    if async_run:
+        t = threading.Thread(target=_worker, name="stc-groups-refresh", daemon=True)
+        t.start()
+    else:
+        _worker()
+    return True
+
+
+@app.before_request
+def _watch_groups_export():
+    if request.method == "GET" and not request.path.startswith(("/static/", "/favicon.ico", "/_auth/")):
+        maybe_refresh_from_groups_export()
+
+
 def _is_admin() -> bool:
     from flask import g
     s = getattr(g, "mhero_session", None)
