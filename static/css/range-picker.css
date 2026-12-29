@@ -10,17 +10,20 @@
 .ant-picker-range[aria-invalid=true] {border-color:var(--color-border-error-default);}
 .ant-picker-range.select-trigger::after {display:none;}
 .ant-form-item-explain-error {color:var(--color-text-destructive);font:var(--type-body-2);white-space:normal;}
-.stc-range-popup {position:fixed;z-index:1200;width:440px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;background:var(--color-background-primary-default);border:1px solid var(--color-border-button-default);border-radius:var(--radius-2-5xl);box-shadow:var(--shadow-lg);padding:16px;color:var(--color-text-primary);box-sizing:border-box;}
+.stc-range-popup {position:fixed;z-index:1200;width:440px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;background:var(--color-background-primary-default);border:1px solid var(--color-border-button-default);border-radius:var(--radius-2-5xl);box-shadow:var(--shadow-lg);padding:20px;color:var(--color-text-primary);box-sizing:border-box;}
 .stc-range-popup[hidden] {display:none;}
 .stc-range-presets {display:flex;flex-wrap:wrap;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--color-separator-border);}
 .stc-range-popup button {font:inherit;cursor:pointer;}
 .stc-range-presets button {display:inline-flex;align-items:center;justify-content:center;height:28px;line-height:1;border:0;border-radius:var(--radius-lg);padding:0 10px;color:var(--color-button-ghost-foreground);background:var(--color-button-ghost-background);}
 .stc-range-popup button:disabled {color:var(--color-text-tertiary);cursor:not-allowed;background:var(--color-background-primary-disabled);}
 .stc-range-fields {display:flex;align-items:center;gap:8px;margin:12px 0;}
-.stc-range-fields input {width:0;flex:1;min-width:0;height:36px;line-height:normal;border:1px solid var(--color-border-button-default);border-radius:var(--radius-2lg);padding:0 10px;font:inherit;}
+.stc-range-fields span {color:var(--color-text-secondary);flex:none;}
+.stc-range-fields input {width:0;flex:1;min-width:0;height:36px;line-height:normal;border:1px solid var(--color-border-button-default);border-radius:var(--radius-2lg);padding:0 12px;font:inherit;}
 .stc-range-fields input:focus {outline:none;box-shadow:none;}
 .stc-range-heading {display:flex;justify-content:space-between;align-items:center;margin:8px 0;gap:4px;}
-.stc-range-heading button {display:inline-flex;align-items:center;justify-content:center;background:var(--color-background-primary-default);border:0;min-width:32px;min-height:32px;color:var(--color-button-ghost-foreground);border-radius:var(--radius-lg);}
+.stc-range-heading button {display:inline-flex;align-items:center;justify-content:center;background:var(--color-background-primary-default);border:0;min-width:32px;min-height:32px;font-size:13px;color:var(--color-button-ghost-foreground);border-radius:var(--radius-lg);}
+.stc-range-heading button .ai + .ai {margin-left:-5px;}
+@media (hover: hover) {.stc-range-heading button:hover {background:var(--color-background-primary-hover);}}
 .stc-range-grid {display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;}
 .stc-range-grid span {font:var(--type-caption-1);color:var(--color-text-secondary);padding:4px;}
 .stc-range-grid button {display:inline-flex;align-items:center;justify-content:center;border:0;background:var(--color-background-primary-default);border-radius:var(--radius-lg);height:34px;line-height:1;color:var(--color-text-primary);}

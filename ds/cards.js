@@ -584,8 +584,9 @@
       if (!external && u.pathname === location.pathname && !a.closest('.ant-pagination')) return;
       var name = external ? 'export' : 'right';
       if (external) { a.target = '_blank'; a.rel = (a.rel + ' noopener').trim().split(/\s+/).filter(function (v,i,x) { return x.indexOf(v) === i; }).join(' '); }
+      var isDangerBtn = a.classList.contains('btn-danger') || a.classList.contains('ant-btn-danger') || a.classList.contains('ant-btn-danger-filled');
       var isBtnWithIcon = (a.classList.contains('ant-btn') || a.classList.contains('btn')) && a.querySelector('svg.ai');
-      if (!isBtnWithIcon && !a.querySelector('use[href="#i-' + name + '"]') && !a.querySelector('use[href="#i-arrow-left"]')) a.appendChild(icon(name, 'ds-link-icon'));
+      if (!isBtnWithIcon && !(isDangerBtn && !external) && !a.querySelector('use[href="#i-' + name + '"]') && !a.querySelector('use[href="#i-arrow-left"]')) a.appendChild(icon(name, 'ds-link-icon'));
       a.classList.add('ds-page-link');
     });
   }

@@ -587,10 +587,11 @@ console.log('ok');
 
 def test_static_asset_cache_versions_are_consistent():
     expected = {
-        "style.css": "9",
+        "style.css": "10",
         "antd-feedback.css": "3",
-        "range-picker.css": "3",
-        "admin-rules.css": "7",
+        "range-picker.css": "4",
+        "range-picker.js": "2",
+        "admin-rules.css": "8",
         "stc-detail.css": "6",
         "stc-detail.js": "8",
         "groups.js": "10",
@@ -598,7 +599,7 @@ def test_static_asset_cache_versions_are_consistent():
         "groups-list.js": "8",
         "group.js": "4",
         "store-page.js": "1",
-        "timeout.js": "16",
+        "timeout.js": "17",
         "score.js": "5",
         "admin-rules.js": "10",
     }

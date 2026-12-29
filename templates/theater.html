@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=9">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=10">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
     <style>
         .theater-summary { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -40,7 +40,7 @@
     <header class="ant-header"><div class="in">
         <a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='brand/logo-blue.png') }}" srcset="{{ url_for('static', filename='brand/logo-blue@2x.png') }} 2x" alt="猛士" height="28">超时机器人统计</a>
         {% include '_nav.html' %}
-        <span class="cl-meta">售后区域 › 门店 › 群</span>
+        <span class="cl-meta">售后区域 / 门店 / 群</span>
     </div></header>
     <div class="container">
         <header class="ant-page-header" data-ds-back="{{ back_href }}" data-ds-back-label="拉群覆盖">

@@ -131,6 +131,7 @@
 }
 
 .card { padding: 24px; }
+.summary-cards .card { margin-bottom: 0; }
 
 .card h4 {
     font: var(--type-headline);
@@ -143,6 +144,8 @@
 .stat-row {
     display: flex;
     justify-content: space-between;
+    align-items: center;
+    gap: 12px;
     padding: 8px 0;
     border-bottom: 1px solid var(--color-separator-border);
 }
@@ -214,7 +217,12 @@
 }
 
 .stat-block {
-    padding: 28px;
+    padding: 24px;
+}
+
+.container > .stat-block + .stat-block,
+#timeout-results > .stat-block + .stat-block {
+    margin-top: 20px;
 }
 
 .stat-block h2,
@@ -246,11 +254,21 @@
     margin-top: 12px;
 }
 
-.store-details summary {
+.store-details > summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 4px 0;
     cursor: pointer;
     color: var(--color-button-ghost-foreground);
     font: var(--type-body-medium);
     user-select: none;
+}
+
+.store-details > summary::-webkit-details-marker {
+    display: none;
 }
 
 .store-table-wrapper {
@@ -404,10 +422,14 @@
     gap: 6px;
 }
 
-.selector-group label {
+.selector-group > label:not(.ant-checkbox) {
     font-size: 13px;
     font-weight: 500;
     color: var(--color-text-secondary);
+}
+
+.month-selector .ant-btn {
+    align-self: flex-end;
 }
 
 .month-selector select {
@@ -1088,17 +1110,33 @@
     .list-filters input[type="date"],
     .list-filters select,
     .list-filters .filter-btn,
+    .list-filters .ant-btn,
     .groups-filters input[type="text"],
     .groups-filters input[type="search"],
-    .groups-filters select {
+    .groups-filters select,
+    #store-input,
+    #store-q,
+    .custom-select .select-trigger {
         width: 100%;
         min-height: 44px;
+        height: 44px;
     }
     .groups-filters .filter-btn,
     .groups-filters .export-link,
-    .list-filters .filter-btn {
+    .list-filters .filter-btn,
+    .list-filters .ant-btn {
         min-height: 44px;
         align-self: center;
+    }
+}
+
+@media (max-width: 640px) {
+    .stat-block,
+    .chart-card {
+        padding: 18px 16px;
+    }
+    .month-selector {
+        padding: 16px;
     }
 }
 
@@ -1128,6 +1166,14 @@
 .store-link {
     color: var(--color-button-ghost-foreground);
     font-weight: 500;
+}
+
+.store-link > .ai,
+.sd-link > .ai {
+    width: 14px;
+    height: 14px;
+    margin-left: 3px;
+    vertical-align: -.15em;
 }
 
 .store-link:hover {
@@ -1180,19 +1226,16 @@
         min-height: 44px;
     }
 }
-/* 门店页折叠面板 */
+/* 门店页折叠面板（箭头统一由设计系统 BoardUI 22×22 圆角线性箭头提供） */
 .store-collapse { background: var(--color-background-primary-default); border: 1px solid var(--color-separator-border); border-radius: var(--radius-2xl); margin: 12px 0; padding: 0; overflow: hidden; }
 .store-collapse > summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 12px 16px; cursor: pointer; background: var(--color-background-primary-default); color: var(--color-text-primary); font: var(--type-body-medium); }
 .store-collapse > summary::-webkit-details-marker { display: none; }
-.store-collapse .ant-collapse-arrow { width: 8px; height: 8px; border-right: 2px solid var(--color-foreground-icon-secondary); border-bottom: 2px solid var(--color-foreground-icon-secondary); transform: rotate(-45deg); transition: transform .2s; flex: none; }
-.store-collapse[open] > summary .ant-collapse-arrow { transform: rotate(45deg); }
 .store-collapse[open] > summary { border-bottom: 1px solid var(--color-separator-border); }
 .store-collapse .ant-collapse-title { flex: none; }
 .store-collapse .ant-collapse-extra { margin-left: auto; font: var(--type-caption-1); color: var(--color-text-secondary); text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .store-collapse .store-count { margin-left: 0; background: var(--color-notification-information-background); color: var(--color-status-blue-text); }
 .store-collapse .ant-collapse-content { padding: 12px 16px; }
 .store-collapse .ant-collapse-content > .month-selector { margin: 0; }
-.store-collapse > summary::after { display: none !important; content: none !important; }
 /* 计数紧贴标题（父级 gap 8px），只有右侧操作区 .ant-collapse-extra 继续靠右。 */
 .store-collapse > summary .store-count { margin-left: 0; }
 .store-collapse > summary .ant-collapse-extra { margin-left: auto; }

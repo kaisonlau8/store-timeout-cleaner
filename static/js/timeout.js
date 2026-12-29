@@ -799,9 +799,7 @@
             if (urlState.end) endDate.value = urlState.end;
             if (window.StcRangePicker) window.StcRangePicker.sync();
             const el = document.getElementById('updated-at');
-            el.textContent = meta.updated_at
-                ? '最近更新：' + meta.updated_at
-                : '每天 00:00 / 12:00 自动更新';
+            el.textContent = meta.updated_at ? '最近更新：' + meta.updated_at : '';
         }
 
         async function reloadAll() {

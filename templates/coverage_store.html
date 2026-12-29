@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=9">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=10">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=6">
     <style>
@@ -98,7 +98,7 @@
         {% if filters.group_from or filters.group_to %}{% set _ = active.append('群创建 ' ~ (filters.group_from or '…') ~ ' ~ ' ~ (filters.group_to or '…')) %}{% endif %}
         {% if filters.date_from or filters.date_to %}{% set _ = active.append('超时 ' ~ (filters.date_from or '…') ~ ' ~ ' ~ (filters.date_to or '…')) %}{% endif %}
         <details class="ant-collapse store-collapse" id="store-filter-panel" data-mobile-collapsed open>
-        <summary class="ant-collapse-header"><span class="ant-collapse-arrow" aria-hidden="true"></span><span class="ant-collapse-title">筛选条件</span><span class="ant-collapse-extra">{% if active %}{{ active|join(' · ') }}{% else %}未筛选{% endif %}</span></summary>
+        <summary class="ant-collapse-header"><span class="ant-collapse-title">筛选条件</span><span class="ant-collapse-extra">{% if active %}{{ active|join(' · ') }}{% else %}未筛选{% endif %}</span></summary>
         <div class="ant-collapse-content">
         <form class="month-selector timeout-filters list-filters store-filters" method="get">
             {% if request.args.get('theater') %}<input type="hidden" name="theater" value="{{ request.args.get('theater') }}">{% endif %}
@@ -110,7 +110,7 @@
             {{ picker(filters.group_from, filters.group_to, 'group_from', 'group_to', 'group_from', 'group_to', '群创建日期', true) }}
             {{ picker(filters.date_from, filters.date_to, 'date_from', 'date_to', 'date_from', 'date_to', '超时日期范围') }}
             <button type="submit" class="filter-btn">筛选</button>
-            <a href="{{ reset_href }}">重置</a>
+            <a class="ant-btn" data-ds-link="off" href="{{ reset_href }}">重置</a>
         </form>
         </div>
         </details>
@@ -118,7 +118,7 @@
         {% if detail.snapshot_only %}<p class="chart-hint">该门店数据来自最近一次汇总，群名单同步完成后即可查看明细。</p>{% endif %}
 
         <details class="ant-collapse store-collapse stat-block coverage-groups" id="pending-groups">
-            <summary class="ant-collapse-header"><span class="ant-collapse-arrow" aria-hidden="true"></span><span class="ant-collapse-title">未拉机器人的群</span><span class="ant-badge-count store-count">{{ detail.pending|length }}</span></summary>
+            <summary class="ant-collapse-header"><span class="ant-collapse-title">未拉机器人的群</span><span class="ant-badge-count store-count">{{ detail.pending|length }}</span></summary>
             <div class="ant-collapse-content">
             {% set pending_more = detail.pending|length - 50 %}
             <div class="store-table-wrapper group-pager" data-group-pager data-page-size="50">
@@ -138,7 +138,7 @@
         </details>
 
         <details class="ant-collapse store-collapse stat-block coverage-groups" id="robot-groups">
-            <summary class="ant-collapse-header"><span class="ant-collapse-arrow" aria-hidden="true"></span><span class="ant-collapse-title">已拉机器人的群</span><span class="ant-badge-count store-count">{{ detail.robot|length }}</span></summary>
+            <summary class="ant-collapse-header"><span class="ant-collapse-title">已拉机器人的群</span><span class="ant-badge-count store-count">{{ detail.robot|length }}</span></summary>
             <div class="ant-collapse-content">
             {% set robot_more = detail.robot|length - 50 %}
             <div class="store-table-wrapper group-pager" data-group-pager data-page-size="50">
@@ -157,7 +157,7 @@
             </div>
         </details>
         <details class="ant-collapse store-collapse stat-block coverage-groups" id="timeout-events">
-            <summary class="ant-collapse-header"><span class="ant-collapse-arrow" aria-hidden="true"></span><span class="ant-collapse-title">超时明细（计入）</span><span class="ant-badge-count store-count">{{ detail.events|length }}</span></summary>
+            <summary class="ant-collapse-header"><span class="ant-collapse-title">超时明细（计入）</span><span class="ant-badge-count store-count">{{ detail.events|length }}</span></summary>
             <div class="ant-collapse-content">
             <div class="store-table-wrapper">
                 <table class="store-table">
@@ -174,7 +174,7 @@
             </div>
         </details>
         <details class="ant-collapse store-collapse stat-block coverage-groups" id="timeout-excluded">
-            <summary class="ant-collapse-header"><span class="ant-collapse-arrow" aria-hidden="true"></span><span class="ant-collapse-title">已剔除（不计入）</span><span class="ant-badge-count store-count">{{ detail.excluded|length }}</span></summary>
+            <summary class="ant-collapse-header"><span class="ant-collapse-title">已剔除（不计入）</span><span class="ant-badge-count store-count">{{ detail.excluded|length }}</span></summary>
             <div class="ant-collapse-content">
             <div class="store-table-wrapper">
                 <table class="store-table">

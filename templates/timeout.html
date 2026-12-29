@@ -12,7 +12,7 @@
     <style>{{ ds_css()|safe }}</style>
     {% include '_range_assets.html' %}
     {% from '_range_picker.html' import picker with context %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=9">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=10">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=6">
     <style>
@@ -26,7 +26,7 @@
         <a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='brand/logo-blue.png') }}" srcset="{{ url_for('static', filename='brand/logo-blue@2x.png') }} 2x" alt="猛士" height="28">超时机器人统计</a>
         {% set nav_active = 'timeout' %}
         {% include '_nav.html' %}
-        <span class="cl-meta" id="updated-at">自动统计</span>
+        <span class="cl-meta" id="updated-at"></span>
     </div></header>
     <div class="container">
         <header class="ant-page-header">
@@ -92,7 +92,7 @@
         <div class="stat-block store-block">
             <div class="table-head">
                 <h2>门店明细</h2>
-                <a class="export-link" id="export-link" data-antd-export data-loading-text="导出中" href="/api/timeout/export"><span data-btn-label>导出 CSV</span></a>
+                <a class="export-link" id="export-link" data-antd-export data-loading-text="导出中" href="/api/timeout/export"><svg class="ai" aria-hidden="true"><use href="#i-download"/></svg><span data-btn-label>导出 CSV</span></a>
             </div>
             <div class="store-table-wrapper timeout-table-wrap">
                 <table class="store-table timeout-table" id="store-table" data-ds-primary>
@@ -105,7 +105,7 @@
     </div>
     {% include '_footer.html' %}
     <script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/timeout.js') }}?v=16"></script>
+    <script src="{{ url_for('static', filename='js/timeout.js') }}?v=17"></script>
     <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=8"></script>
     <script>{{ ds_cards()|safe }}</script>
 </body>

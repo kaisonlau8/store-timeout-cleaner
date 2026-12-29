@@ -79,6 +79,11 @@ class FeedbackSurfaceTests(unittest.TestCase):
             "DEEPSEEK_API_KEY",
             "▼",
             "▾",
+            "›",
+            "‹",
+            "«",
+            "»",
+            "→",
         )
         for path in sorted((ROOT / "templates").glob("*.html")):
             text = path.read_text(encoding="utf-8")
@@ -88,7 +93,7 @@ class FeedbackSurfaceTests(unittest.TestCase):
             if path.name == "chart.umd.min.js":
                 continue
             text = path.read_text(encoding="utf-8")
-            for token in ("DeepSeek", "SCRM", "未缓存", "LLM复核已自动", "▼", "▾"):
+            for token in ("DeepSeek", "SCRM", "未缓存", "LLM复核已自动", "▼", "▾", "«", "»", "‹", "›"):
                 self.assertNotIn(token, text, f"{path.name} leaked {token!r}")
 
 
