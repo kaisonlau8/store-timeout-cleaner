@@ -1,8 +1,5 @@
-.container {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 24px 20px 24px;
-}
+/* 页面容器宽度与边距统一继承 ds/antd-lite.css（1360px / 桌面 24px / 移动端 16px），
+   与顶栏 .ant-header > .in 严格左右对齐。 */
 
 /* 顶栏右侧 / 表格空行 的次要文字 */
 .cl-meta {
@@ -158,6 +155,8 @@
 .card { padding: 24px; }
 .summary-cards .card { margin-bottom: 0; }
 
+.card h2,
+.card h3,
 .card h4 {
     font: var(--type-headline);
     margin-bottom: 16px;
@@ -500,9 +499,10 @@
     display: flex;
     align-items: center;
     height: 36px;
-    padding: 0 38px 0 12px;
+    padding: 7px 38px 7px 12px;
     font: var(--type-body);
-    line-height: 1;
+    line-height: 20px;
+    box-sizing: border-box;
     border: 1px solid var(--color-border-button-default);
     border-radius: var(--radius-2lg);
     background: var(--color-background-primary-default);
@@ -674,10 +674,11 @@
 #store-input,
 #store-q {
     height: 36px;
-    padding: 0 12px;
+    padding: 7px 12px;
     font-family: var(--font-sans);
     font-size: var(--text-body);
-    line-height: normal;
+    line-height: 20px;
+    box-sizing: border-box;
     vertical-align: middle;
     border: 1px solid var(--color-border-button-default);
     border-radius: var(--radius-2lg);

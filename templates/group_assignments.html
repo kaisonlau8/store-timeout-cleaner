@@ -8,9 +8,9 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=14">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=15">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/group-assignments.css') }}?v=2">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/group-assignments.css') }}?v=3">
 </head>
 <body>
     {{ ds_sprite()|safe }}
@@ -26,10 +26,23 @@
                 <h1>客户群归属</h1>
             </div>
             <div class="ant-page-header-actions">
+                {% if not store_unbound %}
+                {% if can_edit %}<button type="button" class="ant-btn" id="ga-import-open-btn"><svg class="ai" aria-hidden="true"><use href="#i-upload"/></svg>导入订单群关联</button>{% endif %}
                 <a class="ant-btn {{ 'ant-btn-primary' if status == 'pending' }}" href="/group-assignments?status=pending">待人工分配（{{ summary.groups_pending or 0 }}）</a>
                 <a class="ant-btn" href="/group-assignments">查看全部（{{ summary.groups_total or 0 }}）</a>
+                {% endif %}
             </div>
         </header>
+
+        {% if store_unbound %}
+        <div class="no-data">
+            <div class="ant-empty">
+                <div class="ant-empty-image"><svg class="ai" aria-hidden="true"><use href="#i-inbox"/></svg></div>
+                <h2 class="ant-empty-title">尚未绑定门店</h2>
+                <p class="ant-empty-desc">当前门店账号未绑定具体门店，请联系管理员配置门店范围后再查看。</p>
+            </div>
+        </div>
+        {% else %}
 
         {% if error_msg %}
         <div class="ant-alert ant-alert-error ant-mb-4" role="alert">
@@ -155,7 +168,8 @@
                         {% set vehicle_items = g.linked_vehicles or [] %}
                         <tr>
                             {% if can_edit %}
-                            <td class="ga-col-chk"><label class="ant-check-hit"><input type="checkbox" class="grp-chk" name="room_ids" form="batch-form" value="{{ g.room_id }}" aria-label="选择 {{ g.group_name or '未命名客户群' }}"></label></td>
+                            {% set row_editable = g.row_can_edit if g.row_can_edit is defined else true %}
+                            <td class="ga-col-chk"><label class="ant-check-hit"><input type="checkbox" class="grp-chk" name="room_ids" form="batch-form" value="{{ g.room_id }}" aria-label="选择 {{ g.group_name or '未命名客户群' }}"{% if not row_editable %} disabled title="非所辖售后区域"{% endif %}></label></td>
                             {% endif %}
                             <td class="ga-wrap">
                                 <a class="ga-group-link" data-ds-link="off" href="/group/{{ g.room_id | urlencode }}"><strong>{{ g.group_name or '未命名客户群' }}</strong></a>
@@ -223,7 +237,9 @@
                                 {% endif %}
                             </td>
                             {% if can_edit %}
+                            {% set row_editable = g.row_can_edit if g.row_can_edit is defined else true %}
                             <td data-cards-full>
+                                {% if row_editable %}
                                 {% set cur_label = (g.target_region ~ ' · ' ~ g.target_name) if g.target_code else ('非门店' if g.status == 'non_store' else '') %}
                                 {% set cur_val = g.target_code if g.target_code else ('__non_store__' if g.status == 'non_store' else '') %}
                                 <form method="post" action="/group-assignments/assign" class="ga-inline-assign">
@@ -240,6 +256,9 @@
                                     </div>
                                     <button type="submit" class="ant-btn ant-btn-primary"><span data-btn-label>保存</span></button>
                                 </form>
+                                {% else %}
+                                <span class="ga-sub ga-sub-flat">非所辖区域</span>
+                                {% endif %}
                             </td>
                             {% endif %}
                         </tr>
@@ -263,16 +282,37 @@
             </div>
             {% endif %}
         </div>
+        {% endif %}
     </div>
 
-    {% if can_edit %}
+    {% if can_edit and not store_unbound %}
+    <div id="ga-import-modal-root" class="ga-modal-backdrop" hidden>
+        <div class="ga-modal" role="dialog" aria-modal="true" aria-labelledby="ga-import-title">
+            <div class="ga-modal-head">
+                <h2 id="ga-import-title">导入订单群关联</h2>
+                <button type="button" class="ga-modal-close" id="ga-import-close-btn" aria-label="关闭"><svg class="ai" aria-hidden="true"><use href="#i-close"/></svg></button>
+            </div>
+            <form id="ga-import-form" class="ga-modal-body">
+                <div class="ga-field">
+                    <label for="ga-import-file">选择关联数据文件（支持 .xlsx / .csv）</label>
+                    <input id="ga-import-file" name="file" type="file" accept=".xlsx,.xlsm,.csv" class="ant-input ga-file-input" required>
+                </div>
+                <div id="ga-import-result" class="ga-import-result" hidden></div>
+                <div class="ga-modal-foot">
+                    <button type="button" class="ant-btn" id="ga-import-cancel-btn">取消</button>
+                    <button type="submit" class="ant-btn ant-btn-primary" id="ga-import-submit-btn"><span data-btn-label>开始导入并关联</span></button>
+                    <button type="button" class="ant-btn ant-btn-primary" id="ga-import-done-btn" hidden>完成并刷新</button>
+                </div>
+            </form>
+        </div>
+    </div>
     <div id="ga-combo-portal" class="ga-combo-portal" role="listbox" hidden></div>
-    <script id="ga-active-stores-json" type="application/json">{{ active_stores|tojson }}</script>
+    <script id="ga-active-stores-json" type="application/json">{{ (assignable_stores if assignable_stores is defined else active_stores)|tojson }}</script>
     {% endif %}
 
     {% include '_footer.html' %}
     <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=2"></script>
-    <script src="{{ url_for('static', filename='js/group-assignments.js') }}?v=1"></script>
+    <script src="{{ url_for('static', filename='js/group-assignments.js') }}?v=2"></script>
     <script>{{ ds_cards()|safe }}</script>
 </body>
 </html>

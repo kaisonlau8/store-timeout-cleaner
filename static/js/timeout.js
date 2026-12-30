@@ -232,6 +232,8 @@
         const endDate = document.getElementById('end-date');
         const filterBtn = document.getElementById('filter-btn');
         const exportLink = document.getElementById('export-link');
+        const resultsEl = document.getElementById('timeout-results');
+        const canDetails = !resultsEl || resultsEl.dataset.canDetails !== '0';
         const chartHintEl = document.getElementById('chart-hint') || document.querySelector('.chart-hint');
         const chartPickerEl = document.getElementById('chart-kpi-picker');
         const chartPresetsEl = document.getElementById('chart-presets');
@@ -417,11 +419,11 @@
             const nowrap = (text) => '<span class="ds-nowrap">' + escapeHtml(text) + '</span>';
             document.getElementById('total-cards').innerHTML =
                 cardHtml('计入 KPI 消息', totals.kpi_messages || 0, '计入 KPI 规则的去重消息（统计规则可配）') +
-                cardHtml('计入超时的消息', totals.messages || 0, '去重后的客户消息 · ' + nowrap('点击看明细'), {}, '', true) +
-                cardHtml('规则触发次数', totals.triggers || 0, '各规则合计，一条消息可计多次', {}) +
+                cardHtml('计入超时的消息', totals.messages || 0, canDetails ? ('去重后的客户消息 · ' + nowrap('点击看明细')) : '去重后的客户消息', canDetails ? {} : null, '', true) +
+                cardHtml('规则触发次数', totals.triggers || 0, '各规则合计，一条消息可计多次', canDetails ? {} : null) +
                 cardHtml('触发群数', totals.rooms || 0, '有超时计入的客户群') +
                 cardHtml('涉及门店', totals.stores || 0, '当前筛选范围内') +
-                cardHtml('已剔除', totals.excluded || 0, '规则过滤 + 智能复核（' + nowrap('其中复核剔除 ' + (totals.llm_excluded || 0)) + '）', { status: 'excluded' }, '', true);
+                cardHtml('已剔除', totals.excluded || 0, '规则过滤 + 智能复核（' + nowrap('其中复核剔除 ' + (totals.llm_excluded || 0)) + '）', canDetails ? { status: 'excluded' } : null, '', true);
 
             const ruleCards = document.getElementById('rule-cards');
             const rules = totals.rules || [];
@@ -436,12 +438,12 @@
                 if (displayOnly) parts.push(nowrap('仅展示，不计 KPI'));
                 parts.push(nowrap('消息 ' + (rule.messages || 0)));
                 parts.push(nowrap('群 ' + (rule.rooms || 0)));
-                parts.push(nowrap('点击看明细'));
+                if (canDetails) parts.push(nowrap('点击看明细'));
                 return cardHtml(
                     rule.rule_name || '未命名规则',
                     rule.triggers || 0,
                     parts.join(' · '),
-                    { rule_id: rule.rule_id },
+                    canDetails ? { rule_id: rule.rule_id } : null,
                     displayOnly ? '' : '规则触发统计（同一消息先命中 10 分钟规则时记为重复触发），评分口径见超时评分',
                     true
                 );
@@ -707,8 +709,13 @@
             }
             tbody.innerHTML = rows.map((row, idx) => {
                 const st = row.store || '';
-                const num = (n, extra, label) => n ? '<button type="button" class="sd-num"' + evAttr(Object.assign({ store: st, q: '' }, extra), st + ' · ' + label) + '>' + n + '</button>' : '0';
-                let html = '<tr><td class="num">' + (idx + 1) + '</td><td data-card-title>' + (st ? '<a href="' + storeHref(st, row.store_code || '') + '">' + escapeHtml(st) + '</a>' : '') +
+                const num = (n, extra, label) => (n && canDetails)
+                    ? '<button type="button" class="sd-num"' + evAttr(Object.assign({ store: st, q: '' }, extra), st + ' · ' + label) + '>' + n + '</button>'
+                    : String(n || 0);
+                const storeCell = st
+                    ? (canDetails ? '<a href="' + storeHref(st, row.store_code || '') + '">' + escapeHtml(st) + '</a>' : escapeHtml(st))
+                    : '';
+                let html = '<tr><td class="num">' + (idx + 1) + '</td><td data-card-title>' + storeCell +
                     '</td><td class="col-nowrap">' + escapeHtml(row.theater || '') +
                     '</td><td class="num">' + num(row.messages || 0, {}, '超时明细') +
                     '</td><td class="num">' + (row.rooms || 0) +
@@ -741,7 +748,7 @@
             const nested = options && options.nested;
             const q = currentQuery();
             writeUrl(q);
-            exportLink.href = '/api/timeout/export?' + queryString(q);
+            if (exportLink) exportLink.href = '/api/timeout/export?' + queryString(q);
             if (!nested) pushLoad('正在查询', '查询中');
             try {
                 const res = await fetch('/api/timeout/chart?' + queryString(q));

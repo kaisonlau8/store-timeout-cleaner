@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=14">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=15">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
     <style>
         .theater-summary { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -108,21 +108,21 @@
                             <th class="num">已拉机器人</th>
                             <th class="num">覆盖率</th>
                             <th class="num">计入 KPI 超时</th>
-                            <th>评分页</th>
+                            {% if can_view_details is not defined or can_view_details %}<th>评分页</th>{% endif %}
                         </tr>
                     </thead>
                     <tbody>
                         {% for row in rows %}
                         <tr>
-                            <td data-card-title><a class="store-link theater-store-link" href="{{ store_href(row.name, code=row.get('code', ''), start=start, end=end, theater=theater) }}">{{ row.name }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a></td>
+                            <td data-card-title>{% if can_view_details is not defined or can_view_details %}<a class="store-link theater-store-link" href="{{ store_href(row.name, code=row.get('code', ''), start=start, end=end, theater=theater) }}">{{ row.name }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}{{ row.name }}{% endif %}</td>
                             <td class="num">{{ row.group_count }}</td>
                             <td class="num">{{ row.robot_count }}</td>
                             <td class="num">{{ row.coverage }}</td>
                             <td class="num">{{ row.kpi_counted }}</td>
-                            <td><a class="store-link" href="/score/store?name={{ row.name|urlencode }}&amp;start={{ start|urlencode }}&amp;end={{ end|urlencode }}&amp;theater={{ theater|urlencode }}">超时评分<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a></td>
+                            {% if can_view_details is not defined or can_view_details %}<td><a class="store-link" href="/score/store?name={{ row.name|urlencode }}&amp;start={{ start|urlencode }}&amp;end={{ end|urlencode }}&amp;theater={{ theater|urlencode }}">超时评分<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a></td>{% endif %}
                         </tr>
                         {% else %}
-                        <tr><td colspan="6" style="text-align:center" class="cl-muted">该售后区域暂无可展示的门店</td></tr>
+                        <tr><td colspan="{{ 6 if (can_view_details is not defined or can_view_details) else 5 }}" style="text-align:center" class="cl-muted">该售后区域暂无可展示的门店</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>

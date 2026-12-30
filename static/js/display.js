@@ -80,10 +80,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function coverageTable(rows) {
+        const allowDetail = window.CAN_VIEW_DETAILS !== false;
         const body = rows.length
             ? rows.map((row, idx) =>
                 '<tr><td>' + (idx + 1) + '</td>' +
-                '<td data-card-title><a class="store-link" href="' + coverageStoreHref(row.name) + '">' + noBreakTail(row.name) + '</a></td>' +
+                '<td data-card-title>' + (allowDetail
+                    ? '<a class="store-link" href="' + coverageStoreHref(row.name) + '">' + noBreakTail(row.name) + '</a>'
+                    : noBreakTail(row.name)) + '</td>' +
                 '<td>' + (row.theater
                     ? '<a class="store-link" href="' + theaterPageHref(row.theater) + '">' + escapeHtml(row.theater) + '<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>'
                     : '—') + '</td>' +

@@ -248,20 +248,27 @@ def test_routes_require_session_and_prevent_traversal(tmp_path):
     app = Flask(__name__, template_folder=str(wr.ROOT / "templates"))
     app.config["WEEKLY_REPORT_DIR"] = str(tmp_path)
     register_weekly_reports(app)
-    logged_in = False
+    session_role = None
 
     @app.before_request
     def login():
-        if logged_in:
-            g.mhero_session = SimpleNamespace(role="user")
+        if session_role is not None:
+            g.mhero_session = SimpleNamespace(role=session_role)
 
     client = app.test_client()
     assert client.get("/weekly-reports").status_code == 401
     assert client.get(f"/weekly-reports/{WEEK}_weekly.xlsx").status_code == 401
 
-    logged_in = True
     filename = f"{WEEK}_weekly.xlsx"
     (tmp_path / filename).write_bytes(b"test")
+
+    # store / user 不可访问全量周报（403）
+    for blocked_role in ("store", "user"):
+        session_role = blocked_role
+        assert client.get("/weekly-reports").status_code == 403
+        assert client.get("/weekly-reports/" + filename).status_code == 403
+
+    session_role = "supervisor"
     assert client.get("/weekly-reports").status_code == 200
     response = client.get("/weekly-reports/" + filename)
     assert response.data == b"test" and response.headers["Cache-Control"] == "private, no-store"

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from flask import abort, g, render_template, send_from_directory
 
+import rbac
 from weekly_report import REPORT_DIR, REPORT_FILENAME_RE
 
 
@@ -11,8 +12,11 @@ def register_weekly_reports(app):
     app.config.setdefault("WEEKLY_REPORT_DIR", str(REPORT_DIR))
 
     def directory():
-        if getattr(g, "mhero_session", None) is None:
+        sess = getattr(g, "mhero_session", None)
+        if sess is None:
             abort(401)
+        if not rbac.can_view_weekly_reports(sess):
+            abort(403)
         return Path(app.config["WEEKLY_REPORT_DIR"]).resolve()
 
     @app.get("/weekly-reports")

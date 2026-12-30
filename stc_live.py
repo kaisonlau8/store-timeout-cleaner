@@ -164,9 +164,18 @@ def chat_context(root: str, room_id: str, at: str, rule_minutes: int = 30, msg_i
 
 def query_events(conn: sqlite3.Connection, *, theater: str = "", q: str = "", store: str = "",
                  rule_id: str = "", msg_id: str = "", start: str = "", end: str = "", room_id: str = "",
-                 limit: int = 200, offset: int = 0, status: str = "valid") -> dict[str, Any]:
+                 limit: int = 200, offset: int = 0, status: str = "valid",
+                 allowed_stores: set[str] | None = None) -> dict[str, Any]:
     clauses, params = ["1=1"], []
     msg_id = (msg_id or "").strip()[:120]
+    if allowed_stores is not None:
+        cleaned = sorted({str(s).strip() for s in allowed_stores if str(s).strip()})
+        if not cleaned:
+            clauses.append("1 = 0")
+        else:
+            placeholders = ",".join("?" for _ in cleaned)
+            clauses.append(f"TRIM(IFNULL(e.store, '')) IN ({placeholders})")
+            params.extend(cleaned)
     if status == "valid":
         clauses.append("ifnull(e.exclude_reason, '') = ''")
     elif status == "excluded":

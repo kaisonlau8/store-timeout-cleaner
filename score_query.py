@@ -76,6 +76,7 @@ def build_theater_report(
     start: date,
     end: date,
     *,
+    allowed_stores: set[str] | None = None,
     db_path: str | None = None,
 ) -> dict[str, Any]:
     """按战区聚合评分行；KPI 数来自 build_report，与 /score 的战区筛选完全同口径。
@@ -85,7 +86,12 @@ def build_theater_report(
     """
     name = (theater or "").strip()
     report = build_report(root, start, end, db_path=db_path)
-    rows = [row for row in report.get("stores") or [] if (row.get("theater") or "").strip() == name]
+    rows = [
+        row
+        for row in report.get("stores") or []
+        if (row.get("theater") or "").strip() == name
+        and (allowed_stores is None or (row.get("name") or "") in allowed_stores)
+    ]
     display_only: int | None = 0
     display_only_rules: list[str] = []
     display_only_state = "none"
@@ -102,6 +108,7 @@ def build_theater_report(
                     start=start.isoformat(),
                     end=end.isoformat(),
                     theater=name,
+                    allowed_stores=allowed_stores,
                     db_path=db_path,
                 )
                 display_only = sum(

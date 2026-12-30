@@ -684,7 +684,7 @@ html.nr-modal-lock, body.nr-modal-lock { overflow: hidden; }
   padding: 20px 24px 16px;
   border-bottom: 1px solid var(--ant-color-split, #ebebeb);
 }
-.nr-head h3 { margin: 0; font: var(--type-headline); color: var(--color-text-primary, #0a0a0a); }
+.nr-head h2, .nr-head h3 { margin: 0; font: var(--type-headline); color: var(--color-text-primary, #0a0a0a); }
 .nr-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -1114,7 +1114,7 @@ def render_national_recipients_panel(store: NationalRecipientStore, *, can_edit:
 <div class="nr-mask nr-modal-backdrop" id="nr-modal" role="dialog" aria-modal="true" aria-labelledby="nr-modal-title">
   <div class="nr-dialog">
     <div class="nr-head">
-      <h3 id="nr-modal-title">全国收件人</h3>
+      <h2 id="nr-modal-title">全国收件人</h2>
       <button type="button" class="ds-close" id="nr-close-btn" aria-label="关闭"><svg class="ai" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
     <div class="nr-body">
@@ -1129,7 +1129,7 @@ def render_national_recipients_panel(store: NationalRecipientStore, *, can_edit:
 <div class="nr-mask nr-modal-backdrop" id="nr-del-confirm" role="dialog" aria-modal="true" aria-labelledby="nr-del-title">
   <div class="nr-dialog nr-dialog-sm">
     <div class="nr-head">
-      <h3 id="nr-del-title">确认移除？</h3>
+      <h2 id="nr-del-title">确认移除？</h2>
     </div>
     <div class="nr-body">移除后该成员将不再接收全国汇总通知与待办。</div>
     <div class="nr-foot">

@@ -101,14 +101,23 @@ def _scope_clause(
     theater: str = "",
     q: str = "",
     rule_id: str = "",
+    allowed_stores: set[str] | None = None,
 ) -> tuple[str, list[Any]]:
-    """战区、门店搜索与规则筛选同时生效。未传 theater/q 时仍兼容 scope=theater|store。"""
+    """战区、门店搜索、规则与门店行级权限筛选同时生效。未传 theater/q 时仍兼容 scope=theater|store。"""
     clauses: list[str] = []
     params: list[Any] = []
     theater = (theater or "").strip()
     q = (q or "").strip()
     ident = (ident or "").strip()
     rule_id = (rule_id or "").strip()
+    if allowed_stores is not None:
+        cleaned = sorted({str(s).strip() for s in allowed_stores if str(s).strip()})
+        if not cleaned:
+            clauses.append("1 = 0")
+        else:
+            placeholders = ",".join("?" for _ in cleaned)
+            clauses.append(f"TRIM(IFNULL(store, '')) IN ({placeholders})")
+            params.extend(cleaned)
     if theater:
         clauses.append("theater = ?")
         params.append(theater)
@@ -300,6 +309,7 @@ def query_rule_totals(
     theater: str = "",
     q: str = "",
     rule_id: str = "",
+    allowed_stores: set[str] | None = None,
     db_path: str | None = None,
 ) -> list[dict[str, Any]]:
     """复用 /timeout 图表同一套 WHERE，供战区页取规则卡数值。"""
@@ -313,7 +323,7 @@ def query_rule_totals(
         configured_rules, authoritative = _load_rules(conn)
         rule_lookup = {r["rule_id"]: r for r in configured_rules}
         extra, extra_params = _scope_clause(
-            "national", "", theater=theater, q=q, rule_id=rule_id
+            "national", "", theater=theater, q=q, rule_id=rule_id, allowed_stores=allowed_stores
         )
         auth_clause = ""
         auth_params: list[Any] = []
@@ -338,7 +348,12 @@ def query_rule_totals(
         conn.close()
 
 
-def query_meta(root: str, *, db_path: str | None = None) -> dict[str, Any]:
+def query_meta(
+    root: str,
+    *,
+    allowed_stores: set[str] | None = None,
+    db_path: str | None = None,
+) -> dict[str, Any]:
     today = datetime.now(SHANGHAI).date()
     empty = {
         "theaters": [],
@@ -354,18 +369,31 @@ def query_meta(root: str, *, db_path: str | None = None) -> dict[str, Any]:
     if conn is None:
         return empty
     try:
+        store_clause = ""
+        store_params: list[Any] = []
+        if allowed_stores is not None:
+            cleaned = sorted({str(s).strip() for s in allowed_stores if str(s).strip()})
+            if not cleaned:
+                store_clause = " AND 1 = 0"
+            else:
+                placeholders = ",".join("?" for _ in cleaned)
+                store_clause = f" AND TRIM(IFNULL(store, '')) IN ({placeholders})"
+                store_params = cleaned
+
         theaters = [
             row["theater"]
             for row in conn.execute(
                 "SELECT DISTINCT theater FROM timeout_event "
-                "WHERE theater IS NOT NULL AND theater != '' ORDER BY theater"
+                f"WHERE theater IS NOT NULL AND theater != ''{store_clause} ORDER BY theater",
+                store_params,
             )
         ]
         stores = [
             {"name": row["store"], "theater": row["theater"] or ""}
             for row in conn.execute(
                 "SELECT store, MAX(theater) AS theater FROM timeout_event "
-                "WHERE store IS NOT NULL AND store != '' GROUP BY store ORDER BY store"
+                f"WHERE store IS NOT NULL AND store != ''{store_clause} GROUP BY store ORDER BY store",
+                store_params,
             )
         ]
         configured_rules, authoritative = _load_rules(conn)
@@ -389,12 +417,14 @@ def query_meta(root: str, *, db_path: str | None = None) -> dict[str, Any]:
                     "counts_for_kpi": True,
                 }
                 for row in conn.execute(
-                    "SELECT DISTINCT rule_id, rule_name FROM timeout_event ORDER BY rule_name"
+                    f"SELECT DISTINCT rule_id, rule_name FROM timeout_event WHERE 1=1{store_clause} ORDER BY rule_name",
+                    store_params,
                 )
             ]
         bounds = conn.execute(
             "SELECT MIN(substr(created_at,1,10)) AS min_d, MAX(substr(created_at,1,10)) AS max_d, COUNT(*) AS n "
-            "FROM timeout_event"
+            f"FROM timeout_event WHERE 1=1{store_clause}",
+            store_params,
         ).fetchone()
         return {
             "theaters": theaters,
@@ -423,6 +453,7 @@ def query_chart(
     theater: str = "",
     q: str = "",
     rule_id: str = "",
+    allowed_stores: set[str] | None = None,
     db_path: str | None = None,
 ) -> dict[str, Any]:
     if grain not in {"day", "month", "quarter"}:
@@ -465,7 +496,9 @@ def query_chart(
     try:
         configured_rules, authoritative = _load_rules(conn)
         rule_lookup = {r["rule_id"]: r for r in configured_rules}
-        extra, extra_params = _scope_clause(scope, ident, theater=theater, q=q, rule_id=rule_id)
+        extra, extra_params = _scope_clause(
+            scope, ident, theater=theater, q=q, rule_id=rule_id, allowed_stores=allowed_stores
+        )
         auth_clause = ""
         auth_params: list[Any] = []
         if authoritative:

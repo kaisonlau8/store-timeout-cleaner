@@ -22,6 +22,7 @@ from coverage_query import (
     coverage_store_href,
     directory_theaters,
     load_directory,
+    scope_data_for_stores,
     store_coverage_detail,
     store_page_href,
     theater_coverage,
@@ -38,6 +39,7 @@ from group_query import group_events, group_info, local_context
 import groups_client
 from national_recipients import NationalRecipientStore, render_national_recipients_panel
 from privacy_mask import mask_sensitive_obj, mask_sensitive_text
+import rbac
 from scrm_client import ScrmError
 from scrm_sync import sync_from_scrm
 from score_query import build_theater_report
@@ -81,20 +83,18 @@ app.jinja_env.globals["theater_href"] = theater_href
 
 # --- m-hero SSO (Casdoor): inert unless MHERO_AUTH[_CLEANER]=audit|on is set (see docs/SSO_CASDOOR.md) ---
 from mhero_auth.flask_adapter import init_app as _mhero_auth_init
-SUPERVISOR_WRITE_PATHS = [
-    "/group-assignments/assign",
-    "/group-assignments/batch-assign",
-    "/api/group-assignments/assign",
-    "/api/group-assignments/batch-assign",
-]
+SUPERVISOR_WRITE_PATHS = list(rbac.SUPERVISOR_WRITE_PATHS)
+ADMIN_PATHS = list(rbac.ADMIN_PATHS)
+USER_GET_PATHS = list(rbac.USER_GET_PATHS)
 _mhero_auth_init(
     app,
     "cleaner",
     default_mode="off",
     public_paths=["/api/internal/groups-refresh"],
     public_get_paths=["/static/brand/*"],
-    admin_paths=["/admin/*", "/api/admin/*"],
+    admin_paths=ADMIN_PATHS,
     supervisor_write_paths=SUPERVISOR_WRITE_PATHS,
+    user_get_paths=USER_GET_PATHS,
     userbar=True,
 )
 install_date_ranges(app)
@@ -369,17 +369,58 @@ def api_internal_groups_refresh():
 
 
 @app.before_request
+def _enforce_role_route_guards():
+    """纵深防御：即使认证中间件关闭但请求上下文带有非管理员会话，也严格执行五级角色路由边界。"""
+    path = request.path or ""
+    if path.startswith(("/static/", "/_auth/", "/api/internal/")) or path == "/favicon.ico":
+        return None
+    s = getattr(g, "mhero_session", None)
+    if s is None:
+        return None
+    role = rbac.current_role(s)
+    if role == "admin":
+        return None
+    method = request.method.upper()
+    safe = method in rbac.SAFE_METHODS
+
+    denied = False
+    if role == "readonly_admin":
+        if not safe:
+            denied = True
+    elif role == "supervisor":
+        if rbac.match_paths(path, ADMIN_PATHS):
+            denied = True
+        elif not safe and not rbac.match_paths(path, SUPERVISOR_WRITE_PATHS):
+            denied = True
+    elif role == "store":
+        if not safe or rbac.match_paths(path, rbac.STORE_FORBIDDEN_PATHS):
+            denied = True
+    elif role == "user":
+        if not safe or not rbac.match_paths(path, USER_GET_PATHS):
+            denied = True
+    else:
+        denied = True
+
+    if denied:
+        msg = rbac.forbidden_message_for_role(role, method)
+        if rbac.wants_json():
+            return jsonify({"ok": False, "error": msg}), 403
+        return Response(f"403 权限不足：{msg}", status=403, mimetype="text/plain; charset=utf-8")
+    return None
+
+
+@app.before_request
 def _watch_groups_export():
     if request.method == "GET" and not request.path.startswith(("/static/", "/favicon.ico", "/_auth/", "/api/internal/")):
         maybe_refresh_from_groups_export(min_interval=0.0, async_run=False)
 
 
 def _is_admin() -> bool:
-    from flask import g
-    s = getattr(g, "mhero_session", None)
-    if s is None:
-        return False
-    return getattr(s, "role", "") == "admin"
+    return rbac.is_admin()
+
+
+def _can_view_admin_rules() -> bool:
+    return _is_admin() or rbac.is_readonly_admin()
 
 
 _national_recipients_store = NationalRecipientStore()
@@ -403,20 +444,34 @@ def _actor_role() -> str:
 
 
 def _can_edit_group_assignments() -> bool:
-    from flask import g
-    s = getattr(g, "mhero_session", None)
-    if s is not None:
-        return getattr(s, "role", "") in ("admin", "supervisor") or bool(getattr(s, "ga", False))
-    mode = os.environ.get("MHERO_AUTH_CLEANER", os.environ.get("MHERO_AUTH", "off")).strip().lower()
-    return mode in ("", "0", "off", "false")
+    return rbac.can_edit_group_assignments()
+
+
+def _store_scope() -> dict | None:
+    return rbac.resolve_store_scope(db_path=_db_path())
 
 
 @app.context_processor
 def _inject_admin():
     try:
-        return {"is_admin": _is_admin()}
+        is_adm = _is_admin()
+        return {
+            "is_admin": is_adm,
+            "can_view_config": is_adm or rbac.can_view_config(),
+            "can_view_details": rbac.can_view_details(),
+            "can_export": rbac.can_view_exports(),
+            "can_edit_rules": is_adm,
+            "current_role": rbac.current_role(),
+        }
     except Exception:
-        return {"is_admin": False}
+        return {
+            "is_admin": False,
+            "can_view_config": False,
+            "can_view_details": False,
+            "can_export": False,
+            "can_edit_rules": False,
+            "current_role": "",
+        }
 
 
 NON_KPI_TAG = '<span class="ant-tag ant-tag-warning kpi-off" title="该规则只在超时机器人中展示，不计入 KPI/评分">仅展示，不计 KPI</span>'
@@ -587,21 +642,31 @@ def compute_stats(all_rows, filter_rows):
 
 @app.route("/")
 def index():
+    scope = _store_scope()
+    if scope is not None and scope["empty"]:
+        return render_template("index.html", has_data=False, data=None, coverage=None, store_unbound=True)
     data = load_data()
     coverage = None
+    allowed = scope["names"] if scope is not None else None
     if data is not None:
+        if allowed is not None:
+            data = scope_data_for_stores(data, allowed)
         coverage = build_coverage_view(
             data,
             request.args.get("theater") or request.args.get("region") or "",
             request.args.get("q") or "",
             _db_path(),
             segment=request.args.get("segment") or "",
+            allowed_stores=allowed,
         )
-    return render_template("index.html", has_data=data is not None, data=data, coverage=coverage)
+    return render_template("index.html", has_data=data is not None, data=data, coverage=coverage, store_unbound=False)
 
 
 @app.route("/api/segments")
 def api_segments():
+    scope = _store_scope()
+    if scope is not None:
+        return jsonify({"segments": []})
     return jsonify({"segments": groups_client.list_segments()})
 
 
@@ -610,7 +675,12 @@ def api_segments():
 def theater_page(theater):
     start, end = g.date_range
     db_path = _db_path()
-    report = build_theater_report(ROOT, theater, start, end, db_path=db_path)
+    scope = _store_scope()
+    if scope is not None:
+        if scope["empty"] or theater not in scope["theaters"]:
+            abort(403)
+    allowed = scope["names"] if scope is not None else None
+    report = build_theater_report(ROOT, theater, start, end, allowed_stores=allowed, db_path=db_path)
     known = set(directory_theaters(db_path)) | {
         (row.get("theater") or "").strip() for row in report.get("stores") or [] if (row.get("theater") or "").strip()
     }
@@ -632,6 +702,13 @@ def theater_page(theater):
         )
 
     coverage = theater_coverage(db_path, theater)
+    cov_stores = coverage["stores"]
+    cov_unassigned = coverage["unassigned"]
+    if allowed is not None:
+        cov_stores = [row for row in cov_stores if row["name"] in allowed]
+        cov_unassigned = []
+    elif not rbac.can_view_details():
+        cov_unassigned = []
     rows_by_name = {
         row["name"]: {
             "name": row["name"],
@@ -639,7 +716,7 @@ def theater_page(theater):
             "robot_count": int(row["robot_count"] or 0),
             "kpi_counted": 0,
         }
-        for row in coverage["stores"]
+        for row in cov_stores
     }
     for row in report.get("stores") or []:
         name = row.get("name") or ""
@@ -657,10 +734,20 @@ def theater_page(theater):
         row["coverage"] = f"{robots / groups * 100:.1f}%" if groups else "—"
         row["code"] = code_by_name.get(row["name"]) or groups_client.resolve_store_code(row["name"])
     rows.sort(key=lambda row: (-row["kpi_counted"], -row["group_count"], row["name"]))
+    total_groups = (
+        sum(int(r["group_count"]) for r in rows)
+        if allowed is not None
+        else int(coverage["group_count"])
+    )
+    total_robots = (
+        sum(int(r["robot_count"]) for r in rows)
+        if allowed is not None
+        else int(coverage["robot_count"])
+    )
     summary = {
         "store_count": len(rows),
-        "group_count": int(coverage["group_count"]),
-        "robot_count": int(coverage["robot_count"]),
+        "group_count": total_groups,
+        "robot_count": total_robots,
         "kpi_counted": int(report.get("kpi_counted") or 0),
         "display_only": report.get("display_only"),
         "display_only_rules": list(report.get("display_only_rules") or []),
@@ -680,18 +767,26 @@ def theater_page(theater):
         end=end.isoformat(),
         summary=summary,
         rows=rows,
-        unassigned=coverage["unassigned"],
+        unassigned=cov_unassigned,
         nav_active="coverage",
     )
 
 
 @app.route("/coverage/store")
 def coverage_store_page():
+    if not rbac.can_view_details():
+        abort(403)
     name = (request.args.get("name") or "").strip()
+    scope = _store_scope()
+    if scope is not None:
+        if scope["empty"] or not name or not rbac.store_scope_allows_store(scope, store_name=name):
+            abort(403)
     return redirect(coverage_store_href(name, request.args.get("theater"), request.args.get("q")) if name else "/", code=302)
 
 
 def _render_store_page(store_key: str, *, canonical_code: str = ""):
+    if not rbac.can_view_details():
+        abort(403)
     host_header = _request_host_header()
     directory = load_directory(_db_path())
     data = load_data()
@@ -725,6 +820,11 @@ def _render_store_page(store_key: str, *, canonical_code: str = ""):
             store_info = groups_client.lookup_store_detail(code, host_header=host_header)
             if store_info.get("name") and name not in names:
                 name = store_info["name"]
+
+    scope = _store_scope()
+    if scope is not None:
+        if scope["empty"] or not rbac.store_scope_allows_store(scope, store_code=code, store_name=name):
+            abort(403)
 
     cross_links = (
         store_info.get("cross_links")
@@ -812,7 +912,7 @@ def store_page(store_key):
     return _render_store_page(store_key)
 
 
-def _export_allowed(data):
+def _export_allowed(data, *, allowed_stores: set[str] | None = None):
     if data is None:
         return None
     return allowed_store_names(
@@ -821,6 +921,7 @@ def _export_allowed(data):
         request.args.get("q") or "",
         _db_path(),
         segment=request.args.get("segment") or "",
+        allowed_stores=allowed_stores,
     )
 
 
@@ -863,6 +964,19 @@ def _rule_name(rule_id: str) -> str:
 
 @app.route("/timeout")
 def timeout_page():
+    scope = _store_scope()
+    if scope is not None and scope["empty"]:
+        return render_template(
+            "timeout.html",
+            has_data=False,
+            data=None,
+            start=g.date_range[0].isoformat(),
+            end=g.date_range[1].isoformat(),
+            rule_id="",
+            rule_name="",
+            clear_rule_href="/timeout",
+            store_unbound=True,
+        )
     data = load_data()
     rule_id = (request.args.get("rule_id") or "").strip()[:120]
     rule_name = _rule_name(rule_id) if rule_id else ""
@@ -881,6 +995,7 @@ def timeout_page():
         rule_id=rule_id,
         rule_name=rule_name or ("已选规则" if rule_id else ""),
         clear_rule_href=clear_href,
+        store_unbound=False,
     )
 
 
@@ -891,6 +1006,11 @@ def parse_gone():
 
 @app.route("/api/export")
 def export_csv():
+    if not rbac.can_view_exports():
+        return jsonify({"error": "当前账号无权导出明细数据"}), 403
+    scope_perm = _store_scope()
+    if scope_perm is not None and scope_perm["empty"]:
+        return jsonify({"error": "当前门店账号尚未绑定门店，无法导出"}), 403
     scope = request.args.get("scope", "national")
     dataset = request.args.get("dataset", "all")
     data = load_data()
@@ -898,7 +1018,7 @@ def export_csv():
         return jsonify({"error": "暂无数据，请等待定时同步完成"}), 400
 
     store_stats = data["stats"].get(scope, {}).get(dataset, {}).get("store_stats", {})
-    allowed = _export_allowed(data)
+    allowed = _export_allowed(data, allowed_stores=scope_perm["names"] if scope_perm is not None else None)
     if allowed is not None:
         store_stats = {name: count for name, count in store_stats.items() if name in allowed}
     if not store_stats:
@@ -926,6 +1046,11 @@ def export_csv():
 
 @app.route("/api/export-all")
 def export_all_csv():
+    if not rbac.can_view_exports():
+        return jsonify({"error": "当前账号无权导出明细数据"}), 403
+    scope_perm = _store_scope()
+    if scope_perm is not None and scope_perm["empty"]:
+        return jsonify({"error": "当前门店账号尚未绑定门店，无法导出"}), 403
     data = load_data()
     if not data:
         return jsonify({"error": "暂无数据，请等待定时同步完成"}), 400
@@ -933,7 +1058,7 @@ def export_all_csv():
     all_stats = data["stats"]["national"]["all"]["store_stats"]
     filter_stats = data["stats"]["national"]["filter"]["store_stats"]
     all_stores = set(all_stats) | set(filter_stats)
-    allowed = _export_allowed(data)
+    allowed = _export_allowed(data, allowed_stores=scope_perm["names"] if scope_perm is not None else None)
     if allowed is not None:
         all_stores &= allowed
 
@@ -961,11 +1086,15 @@ def export_all_csv():
 
 @app.route("/api/timeout/meta")
 def timeout_meta_api():
-    return jsonify(query_meta(ROOT, db_path=_db_path()))
+    scope = _store_scope()
+    allowed = scope["names"] if scope is not None else None
+    return jsonify(query_meta(ROOT, allowed_stores=allowed, db_path=_db_path()))
 
 
 @app.route("/api/timeout/chart")
 def timeout_chart_api():
+    scope_perm = _store_scope()
+    allowed = scope_perm["names"] if scope_perm is not None else None
     payload = query_chart(
         ROOT,
         scope=request.args.get("scope") or "national",
@@ -976,6 +1105,7 @@ def timeout_chart_api():
         theater=request.args.get("theater") or "",
         q=request.args.get("q") or "",
         rule_id=request.args.get("rule_id") or "",
+        allowed_stores=allowed,
         db_path=_db_path(),
     )
     return jsonify(payload)
@@ -990,8 +1120,14 @@ def _request_host_header() -> str:
 
 @app.route("/group/<room_id>")
 def group_page(room_id):
+    if not rbac.can_view_details():
+        abort(403)
     start, end = (day.isoformat() for day in g.date_range)
     db = _db_path()
+    scope = _store_scope()
+    if scope is not None:
+        if scope["empty"] or not rbac.store_scope_allows_room(scope, room_id, db_path=db):
+            abort(403)
     info = None
     groups = {"kpi_counted": [], "kpi_excluded": [], "display_only": []}
     if _ROOM_RE.match(room_id) and os.path.isfile(db):
@@ -1049,8 +1185,15 @@ def group_page(room_id):
 
 @app.route("/api/group/<room_id>/context")
 def group_context_api(room_id):
+    if not rbac.can_view_details():
+        return jsonify({"error": "当前账号无权查看聊天上下文"}), 403
     if not _ROOM_RE.match(room_id):
         abort(400)
+    db = _db_path()
+    scope = _store_scope()
+    if scope is not None:
+        if scope["empty"] or not rbac.store_scope_allows_room(scope, room_id, db_path=db):
+            return jsonify({"error": "无权查看其他门店的聊天上下文"}), 403
     at = (request.args.get("at") or "").strip()
     if not re.match(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$", at):
         abort(400)
@@ -1061,7 +1204,6 @@ def group_context_api(room_id):
     minutes = min(max(minutes, 1), 240)
     msg_id = (request.args.get("msg_id") or "").strip()[:120]
     local = {"messages": [], "source": "local"}
-    db = _db_path()
     if os.path.isfile(db):
         conn = open_ro(db)
         try:
@@ -1090,7 +1232,19 @@ def group_context_api(room_id):
 
 @app.route("/api/timeout/events")
 def timeout_events_api():
+    if not rbac.can_view_details():
+        return jsonify({"error": "当前账号无权查看超时消息明细"}), 403
     db = _db_path()
+    scope = _store_scope()
+    req_store = (request.args.get("store") or "").strip()
+    req_room = (request.args.get("room_id") or "").strip()
+    if scope is not None:
+        if scope["empty"]:
+            return jsonify({"total": 0, "events": []})
+        if req_store and not rbac.store_scope_allows_store(scope, store_name=req_store):
+            return jsonify({"error": "无权查看其他门店的超时消息明细"}), 403
+        if req_room and not rbac.store_scope_allows_room(scope, req_room, db_path=db):
+            return jsonify({"error": "无权查看其他门店的超时消息明细"}), 403
     if not os.path.isfile(db):
         return jsonify({"total": 0, "events": []})
     try:
@@ -1104,14 +1258,15 @@ def timeout_events_api():
             conn,
             theater=(request.args.get("theater") or "").strip(),
             q=(request.args.get("q") or "").strip(),
-            store=(request.args.get("store") or "").strip(),
+            store=req_store,
             rule_id=(request.args.get("rule_id") or "").strip(),
             msg_id=(request.args.get("msg_id") or "").strip()[:120],
-            room_id=(request.args.get("room_id") or "").strip(),
+            room_id=req_room,
             start=g.date_range[0].isoformat(),
             end=g.date_range[1].isoformat(),
             limit=limit, offset=offset,
             status=(request.args.get("status") or "valid").strip(),
+            allowed_stores=scope["names"] if scope is not None else None,
         )
     except ValueError:
         abort(400, description="日期格式应为 YYYY-MM-DD")
@@ -1122,8 +1277,14 @@ def timeout_events_api():
 
 @app.route("/api/group/<room_id>/members")
 def group_members_api(room_id):
+    if not rbac.can_view_details():
+        return jsonify({"error": "当前账号无权查看群成员"}), 403
     if not _ROOM_RE.match(room_id):
         abort(400)
+    scope = _store_scope()
+    if scope is not None:
+        if scope["empty"] or not rbac.store_scope_allows_room(scope, room_id, db_path=_db_path()):
+            return jsonify({"error": "无权查看其他门店的群成员"}), 403
     try:
         members = stc_live.group_members(ROOT, room_id)
         return jsonify({"members": mask_sensitive_obj(members, skip_keys=("userid",))})
@@ -1134,10 +1295,16 @@ def group_members_api(room_id):
 
 @app.route("/api/timeout/context")
 def timeout_context_api():
+    if not rbac.can_view_details():
+        return jsonify({"error": "当前账号无权查看聊天记录"}), 403
     room_id = (request.args.get("room_id") or "").strip()
     at = (request.args.get("at") or "").strip()
     if not _ROOM_RE.match(room_id) or not re.match(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$", at):
         abort(400)
+    scope = _store_scope()
+    if scope is not None:
+        if scope["empty"] or not rbac.store_scope_allows_room(scope, room_id, db_path=_db_path()):
+            return jsonify({"error": "无权查看其他门店的聊天记录"}), 403
     try:
         minutes = int(request.args.get("minutes") or 30)
     except ValueError:
@@ -1159,14 +1326,14 @@ def timeout_import_gone():
 
 @app.route("/admin/rules")
 def admin_rules_page():
-    if not _is_admin():
+    if not _can_view_admin_rules():
         abort(403)
-    return render_template("admin_rules.html", nav_active="admin")
+    return render_template("admin_rules.html", nav_active="admin", can_edit_rules=_is_admin())
 
 
 @app.route("/api/admin/rules")
 def admin_rules_list():
-    if not _is_admin():
+    if not _can_view_admin_rules():
         abort(403)
     conn = timeout_algo.open_db(ROOT, db_path=_db_path())
     try:
@@ -1180,7 +1347,7 @@ def admin_rules_list():
         days = conn.execute("SELECT MIN(day), MAX(day), COUNT(*) FROM chat_msg_day").fetchone()
     finally:
         conn.close()
-    return jsonify({"rules": rules, "job": timeout_algo.job_status(),
+    return jsonify({"rules": rules, "can_edit": _is_admin(), "job": timeout_algo.job_status(),
                     "last_run": json.loads(last) if last else None,
                     "archive": {"from": days[0], "to": days[1], "days": days[2]}})
 
@@ -1241,13 +1408,18 @@ def admin_recompute():
 
 @app.route("/api/admin/job")
 def admin_job():
-    if not _is_admin():
+    if not _can_view_admin_rules():
         abort(403)
     return jsonify(timeout_algo.job_status())
 
 
 @app.route("/api/timeout/export")
 def timeout_export_csv():
+    if not rbac.can_view_exports():
+        return jsonify({"error": "当前账号无权导出超时统计"}), 403
+    scope_perm = _store_scope()
+    if scope_perm is not None and scope_perm["empty"]:
+        return jsonify({"error": "当前门店账号尚未绑定门店，无法导出"}), 403
     payload = query_chart(
         ROOT,
         scope=request.args.get("scope") or "national",
@@ -1258,6 +1430,7 @@ def timeout_export_csv():
         theater=request.args.get("theater") or "",
         q=request.args.get("q") or "",
         rule_id=request.args.get("rule_id") or "",
+        allowed_stores=scope_perm["names"] if scope_perm is not None else None,
         db_path=_db_path(),
     )
     rules = payload.get("totals", {}).get("rules") or []
@@ -1291,17 +1464,26 @@ def timeout_export_csv():
 
 # --- 群名关键字统计（基于 chat_store，只读查询） ---
 def _keyword_payload():
+    if not rbac.can_view_details():
+        return None, (jsonify({"error": "当前账号无权查看客户群关键字明细"}), 403)
     keyword = request.args.get("keyword") or ""
     theater = (request.args.get("theater") or "").strip()
     store_q = (request.args.get("q") or "").strip()
     only_robot = (request.args.get("only_robot") or "0").strip().lower() in ("1", "true", "yes", "on")
     db_path = _db_path()
+    scope = _store_scope()
+    allowed = scope["names"] if scope is not None else None
     if not os.path.isfile(db_path):
         return None, (jsonify({"error": "暂无客户群数据，请等待系统同步完成"}), 400)
     conn = open_ro(db_path)
     try:
         payload = query_keyword_groups(
-            conn, keyword, theater=theater, only_robot=only_robot, store_q=store_q
+            conn,
+            keyword,
+            theater=theater,
+            only_robot=only_robot,
+            store_q=store_q,
+            allowed_stores=allowed,
         )
     except KeywordError as exc:
         return None, (jsonify({"error": str(exc)}), 400)
@@ -1320,7 +1502,10 @@ def _keyword_payload():
 
 @app.route("/groups")
 def groups_page():
-    return render_template("groups.html")
+    if not rbac.can_view_details():
+        abort(403)
+    scope = _store_scope()
+    return render_template("groups.html", store_unbound=bool(scope is not None and scope["empty"]))
 
 
 def _normalize_group_assign_fields(target_code_raw, status_raw):
@@ -1342,6 +1527,40 @@ def _safe_group_assignments_next(raw_next: str | None) -> str:
 
 @app.route("/group-assignments")
 def group_assignments_page():
+    if not rbac.can_view_details():
+        abort(403)
+    scope = _store_scope()
+    if scope is not None and scope["empty"]:
+        empty_data = {
+            "total": 0,
+            "page": 1,
+            "size": 50,
+            "rows": [],
+            "summary": {"groups_total": 0, "groups_assigned": 0, "groups_pending": 0, "groups_non_store": 0},
+            "stores": [],
+            "regions": [],
+        }
+        return render_template(
+            "group_assignments.html",
+            nav_active="group_assignments",
+            data=empty_data,
+            summary=empty_data["summary"],
+            active_stores=[],
+            assignable_stores=[],
+            standard_regions=[],
+            status="",
+            region="",
+            store_code="",
+            raw_store="",
+            robot="all",
+            q="",
+            total_pages=1,
+            qs_base="",
+            can_edit=False,
+            error_msg="",
+            store_unbound=True,
+        )
+
     status = (request.args.get("status") or "").strip()
     if status not in ("", "pending", "assigned", "non_store"):
         status = ""
@@ -1361,18 +1580,65 @@ def group_assignments_page():
     except ValueError:
         size = 50
 
+    if scope is not None:
+        if store_code and store_code.upper() not in scope["codes"]:
+            abort(403)
+        if not store_code and len(scope["codes"]) == 1:
+            store_code = next(iter(scope["codes"]))
+
     error_msg = ""
     try:
-        data = groups_client.fetch_group_assignments(
-            status=status,
-            region=region,
-            store_code=store_code,
-            raw_store=raw_store,
-            robot=robot,
-            q=q,
-            page=page,
-            size=size,
-        )
+        if scope is not None and not store_code and len(scope["codes"]) > 1:
+            merged_rows: list[dict] = []
+            seen_rooms: set[str] = set()
+            all_stores_meta: list[dict] = []
+            for code_item in sorted(scope["codes"]):
+                part = groups_client.fetch_group_assignments(
+                    status="assigned",
+                    region=region,
+                    store_code=code_item,
+                    raw_store=raw_store,
+                    robot=robot,
+                    q=q,
+                    page=1,
+                    size=200,
+                )
+                if not all_stores_meta:
+                    all_stores_meta = list(part.get("stores") or [])
+                for row in part.get("rows") or []:
+                    rid = str(row.get("room_id") or "")
+                    if rid and rid in seen_rooms:
+                        continue
+                    if str(row.get("target_code") or "").strip().upper() in scope["codes"]:
+                        if rid:
+                            seen_rooms.add(rid)
+                        merged_rows.append(row)
+            start_idx = (page - 1) * size
+            data = {
+                "total": len(merged_rows),
+                "page": page,
+                "size": size,
+                "rows": merged_rows[start_idx : start_idx + size],
+                "summary": {
+                    "groups_total": len(merged_rows),
+                    "groups_assigned": len(merged_rows),
+                    "groups_pending": 0,
+                    "groups_non_store": 0,
+                },
+                "stores": all_stores_meta,
+                "regions": list(groups_client.STANDARD_REGIONS),
+            }
+        else:
+            data = groups_client.fetch_group_assignments(
+                status=status,
+                region=region,
+                store_code=store_code,
+                raw_store=raw_store,
+                robot=robot,
+                q=q,
+                page=page,
+                size=size,
+            )
     except groups_client.GroupsApiError as exc:
         error_msg = str(exc)
         snap = groups_client.load_snapshot()
@@ -1386,8 +1652,57 @@ def group_assignments_page():
             "regions": list(groups_client.STANDARD_REGIONS),
         }
 
+    if scope is not None:
+        filtered_rows = [
+            row
+            for row in (data.get("rows") or [])
+            if str(row.get("target_code") or "").strip().upper() in scope["codes"]
+        ]
+        data["rows"] = filtered_rows
+        data["total"] = len(filtered_rows) if len(scope["codes"]) > 1 else int(data.get("total") or len(filtered_rows))
+        if len(filtered_rows) == 0 and data["total"] > 0 and not store_code:
+            data["total"] = 0
+        data["summary"] = {
+            "groups_total": data["total"],
+            "groups_assigned": data["total"],
+            "groups_pending": 0,
+            "groups_non_store": 0,
+        }
+        data["stores"] = [
+            st
+            for st in (data.get("stores") or [])
+            if isinstance(st, dict) and str(st.get("code") or "").strip().upper() in scope["codes"]
+        ]
+        data["regions"] = sorted(
+            {str(st.get("region") or "").strip() for st in data["stores"] if str(st.get("region") or "").strip()}
+        )
+
     if data.get("rows"):
         groups_client.enrich_group_rows_entities(data["rows"], host_header=_request_host_header())
+
+    can_edit = _can_edit_group_assignments()
+    is_sup = rbac.is_supervisor()
+    if can_edit and is_sup:
+        sup_regions = set(rbac.supervisor_regions())
+        assignable_stores = [
+            st
+            for st in (data.get("stores") or [])
+            if isinstance(st, dict) and rbac._norm_region(st.get("region")) in sup_regions
+        ]
+        for row in data.get("rows") or []:
+            tc = str(row.get("target_code") or "").strip()
+            tr = rbac._norm_region(row.get("target_region") or "")
+            if tc:
+                if tr:
+                    row["row_can_edit"] = tr in sup_regions
+                else:
+                    row["row_can_edit"] = rbac.supervisor_can_write_store(tc)
+            else:
+                row["row_can_edit"] = bool(sup_regions)
+    else:
+        assignable_stores = list(data.get("stores") or []) if can_edit else []
+        for row in data.get("rows") or []:
+            row["row_can_edit"] = bool(can_edit)
 
     total = int(data.get("total") or 0)
     eff_size = max(1, int(data.get("size") or size))
@@ -1413,6 +1728,7 @@ def group_assignments_page():
         data=data,
         summary=data["summary"],
         active_stores=data["stores"],
+        assignable_stores=assignable_stores,
         standard_regions=data["regions"],
         status=status,
         region=region,
@@ -1422,8 +1738,9 @@ def group_assignments_page():
         q=q,
         total_pages=total_pages,
         qs_base=qs_base,
-        can_edit=_can_edit_group_assignments(),
+        can_edit=can_edit,
         error_msg=error_msg,
+        store_unbound=False,
     )
 
 
@@ -1453,6 +1770,17 @@ def group_assignments_assign():
         if want_json:
             return jsonify({"ok": False, "error": "缺少客户群标识"}), 400
         return redirect(next_url, code=303)
+
+    ok_scope, scope_err = rbac.check_supervisor_group_write(
+        [room_id],
+        target_code=target_code,
+        status=status,
+        db_path=_db_path(),
+    )
+    if not ok_scope:
+        if want_json:
+            return jsonify({"ok": False, "error": scope_err}), 403
+        abort(403)
 
     try:
         res = groups_client.assign_group_remote(
@@ -1506,6 +1834,17 @@ def group_assignments_batch_assign():
             return jsonify({"ok": False, "error": "请先选择至少一个客户群"}), 400
         return redirect(next_url, code=303)
 
+    ok_scope, scope_err = rbac.check_supervisor_group_write(
+        room_ids,
+        target_code=target_code,
+        status=status,
+        db_path=_db_path(),
+    )
+    if not ok_scope:
+        if want_json:
+            return jsonify({"ok": False, "error": scope_err}), 403
+        abort(403)
+
     try:
         res = groups_client.batch_assign_groups_remote(
             room_ids,
@@ -1530,7 +1869,41 @@ def group_assignments_batch_assign():
     return redirect(next_url, code=303)
 
 
+@app.post("/api/group-assignments/import-order-links")
+def group_assignments_import_order_links():
+    if not _can_edit_group_assignments():
+        return jsonify({"ok": False, "error": "当前账号无权导入订单群关联数据"}), 403
+    upload = request.files.get("file")
+    if upload is None or not (upload.filename or "").strip():
+        return jsonify({"ok": False, "error": "请选择需要导入的 Excel 或 CSV 文件"}), 400
+    orig_name = os.path.basename(upload.filename.strip())
+    ext = os.path.splitext(orig_name)[1].lower()
+    if ext not in (".xlsx", ".xlsm", ".csv"):
+        return jsonify({"ok": False, "error": "仅支持上传 Excel（.xlsx）或 CSV（.csv）文件"}), 400
+    content = upload.read()
+    if not content:
+        return jsonify({"ok": False, "error": "上传文件为空"}), 400
+    try:
+        res = groups_client.import_order_group_links_remote(
+            orig_name,
+            content,
+            actor=_actor(),
+            actor_role=_actor_role(),
+        )
+    except groups_client.GroupsApiError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), exc.status_code
+
+    try:
+        maybe_refresh_from_groups_export(min_interval=0.0, async_run=False, force=True)
+    except Exception:
+        logging.exception("订单群关联导入后同步本地库失败")
+
+    return jsonify({"ok": True, "result": res.get("result") or res})
+
+
 def _group_list_payload(*, paginate=True):
+    if not rbac.can_view_details():
+        abort(403)
     page, size = 1, None
     if paginate:
         page_raw = request.args.get("page", "1")
@@ -1547,6 +1920,8 @@ def _group_list_payload(*, paginate=True):
     if robot not in ("all", "1", "0"):
         abort(400, description="robot 只能是 all、1 或 0")
 
+    scope = _store_scope()
+    allowed = scope["names"] if scope is not None else None
     db_path = _db_path()
     if not os.path.isfile(db_path):
         return {"total": 0, "page": page, "size": size, "rows": [], "theaters": []}
@@ -1560,6 +1935,7 @@ def _group_list_payload(*, paginate=True):
             robot=robot,
             page=page,
             size=size,
+            allowed_stores=allowed,
         )
     except GroupListError as exc:
         abort(400, description=str(exc))
@@ -1587,6 +1963,11 @@ def api_groups_list():
 
 @app.route("/api/groups/list/export")
 def api_groups_list_export():
+    if not rbac.can_view_exports():
+        return jsonify({"error": "当前账号无权导出客户群列表"}), 403
+    scope = _store_scope()
+    if scope is not None and scope["empty"]:
+        return jsonify({"error": "当前门店账号尚未绑定门店，无法导出"}), 403
     from openpyxl import Workbook
     from openpyxl.cell import WriteOnlyCell
     from openpyxl.utils import get_column_letter
@@ -1635,6 +2016,11 @@ def api_groups_keyword():
 
 @app.route("/api/groups/keyword/export")
 def api_groups_keyword_export():
+    if not rbac.can_view_exports():
+        return jsonify({"error": "当前账号无权导出关键字统计"}), 403
+    scope = _store_scope()
+    if scope is not None and scope["empty"]:
+        return jsonify({"error": "当前门店账号尚未绑定门店，无法导出"}), 403
     from openpyxl import Workbook
     from openpyxl.utils import get_column_letter
 
@@ -1755,6 +2141,8 @@ except Exception:
 @app.get("/api/national-recipients")
 def api_national_recipients_list():
     can_edit = _can_edit_cleaner_notify() if "_can_edit_cleaner_notify" in globals() else _is_admin()
+    if not (can_edit or rbac.can_view_config()):
+        return jsonify({"ok": False, "error": "当前账号无权查看全国收件人配置"}), 403
     return jsonify({
         "ok": True,
         "can_edit": can_edit,

@@ -12,7 +12,7 @@
     <style>{{ ds_css()|safe }}</style>
     {% include '_range_assets.html' %}
     {% from '_range_picker.html' import picker with context %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=14">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=15">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=7">
     <style>
@@ -35,6 +35,15 @@
             </div>
         </header>
 
+        {% if store_unbound %}
+        <div class="no-data">
+            <div class="ant-empty">
+                <div class="ant-empty-image"><svg class="ai" aria-hidden="true"><use href="#i-inbox"/></svg></div>
+                <h2 class="ant-empty-title">尚未绑定门店</h2>
+                <p class="ant-empty-desc">当前门店账号未绑定具体门店，请联系管理员配置门店范围后再查看。</p>
+            </div>
+        </div>
+        {% else %}
         <div class="month-selector timeout-filters list-filters">
             <div class="selector-group">
                 <label for="theater-select">售后区域</label>
@@ -66,7 +75,7 @@
         </p>
         {% endif %}
 
-        <div id="timeout-results">
+        <div id="timeout-results" data-can-details="{{ '1' if (can_view_details is not defined or can_view_details) else '0' }}">
         <div class="summary-cards timeout-totals" id="total-cards"></div>
         <div class="summary-cards rule-cards" id="rule-cards"></div>
 
@@ -92,7 +101,7 @@
         <div class="stat-block store-block">
             <div class="table-head">
                 <h2>门店明细</h2>
-                <a class="export-link" id="export-link" data-antd-export data-loading-text="导出中" href="/api/timeout/export"><svg class="ai" aria-hidden="true"><use href="#i-download"/></svg><span data-btn-label>导出 CSV</span></a>
+                {% if can_export is not defined or can_export %}<a class="export-link" id="export-link" data-antd-export data-loading-text="导出中" href="/api/timeout/export"><svg class="ai" aria-hidden="true"><use href="#i-download"/></svg><span data-btn-label>导出 CSV</span></a>{% endif %}
             </div>
             <div class="store-table-wrapper timeout-table-wrap">
                 <table class="store-table timeout-table" id="store-table" data-ds-primary>
@@ -102,11 +111,14 @@
             </div>
         </div>
         </div>
+        {% endif %}
     </div>
     {% include '_footer.html' %}
+    {% if not store_unbound %}
     <script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/timeout.js') }}?v=20"></script>
-    <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=9"></script>
+    <script src="{{ url_for('static', filename='js/timeout.js') }}?v=21"></script>
+    {% if can_view_details is not defined or can_view_details %}<script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=9"></script>{% endif %}
+    {% endif %}
     <script>{{ ds_cards()|safe }}</script>
 </body>
 </html>

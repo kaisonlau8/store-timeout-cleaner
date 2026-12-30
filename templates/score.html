@@ -12,7 +12,7 @@
     <style>{{ ds_css()|safe }}</style>
     {% include '_range_assets.html' %}
     {% from '_range_picker.html' import picker with context %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=14">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=15">
     <style>
         .score-pill { display: inline-block; min-width: 3em; padding: 0 8px; border-radius: 4px; font-weight: 600; text-align: center; }
         .score-100 { background: var(--color-status-lime-background); color: var(--color-status-lime-text); }
@@ -39,12 +39,23 @@
             <div class="ant-page-header-heading">
                 <h1>门店超时评分</h1>
             </div>
+            {% if not store_unbound and (can_export is not defined or can_export) %}
             <div class="ant-page-header-actions score-actions">
                 <a class="export-link" href="/api/score/export.csv?start={{ report.start }}&amp;end={{ report.end }}{% if report.theater %}&amp;theater={{ report.theater|urlencode }}{% endif %}{% if report.q %}&amp;q={{ report.q|urlencode }}{% endif %}"><svg class="ai" aria-hidden="true"><use href="#i-download"/></svg>导出 CSV</a>
                 <a class="export-link" href="/api/score/export.xlsx?start={{ report.start }}&amp;end={{ report.end }}{% if report.theater %}&amp;theater={{ report.theater|urlencode }}{% endif %}{% if report.q %}&amp;q={{ report.q|urlencode }}{% endif %}"><svg class="ai" aria-hidden="true"><use href="#i-file-excel"/></svg>导出 Excel</a>
             </div>
+            {% endif %}
         </header>
 
+        {% if store_unbound %}
+        <div class="no-data">
+            <div class="ant-empty">
+                <div class="ant-empty-image"><svg class="ai" aria-hidden="true"><use href="#i-inbox"/></svg></div>
+                <h2 class="ant-empty-title">尚未绑定门店</h2>
+                <p class="ant-empty-desc">当前门店账号未绑定具体门店，请联系管理员配置门店范围后再查看。</p>
+            </div>
+        </div>
+        {% else %}
         <form class="month-selector timeout-filters list-filters" method="get" action="/score">
             {% for key, value in request.args.items() %}
             {% if key not in ['start', 'end', 'theater', 'region', 'segment', 'q'] %}
@@ -122,7 +133,7 @@
                         {% for row in report.stores %}
                         {% set score_detail_url = '/score/store?name=' ~ (row.name|urlencode) ~ '&start=' ~ report.start ~ '&end=' ~ report.end ~ (('&theater=' ~ (report.theater|urlencode)) if report.theater else '') ~ (('&q=' ~ (report.q|urlencode)) if report.q else '') %}
                         <tr>
-                            <td data-card-title>{% if row.code %}<a class="store-link" href="{{ store_href(row.name, code=row.code, start=report.start, end=report.end, theater=report.theater) }}">{{ row.name | nobreak_tail }}</a>{% else %}<a href="{{ score_detail_url }}">{{ row.name | nobreak_tail }}</a>{% endif %}</td>
+                            <td data-card-title>{% if can_view_details is not defined or can_view_details %}{% if row.code %}<a class="store-link" href="{{ store_href(row.name, code=row.code, start=report.start, end=report.end, theater=report.theater) }}">{{ row.name | nobreak_tail }}</a>{% else %}<a href="{{ score_detail_url }}">{{ row.name | nobreak_tail }}</a>{% endif %}{% else %}{{ row.name | nobreak_tail }}{% endif %}</td>
                             <td class="col-nowrap">{{ row.code or '—' }}</td>
                             <td class="col-nowrap">{% if row.theater %}<a class="store-link" href="{{ theater_href(row.theater, report.start, report.end) }}"><span>{{ row.theater | nobreak_tail }}</span><svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}—{% endif %}</td>
                             <td class="num">{{ row.robot_group_count }}</td>
@@ -131,7 +142,7 @@
                             <td class="num">{{ row.llm_excluded or 0 }}</td>
                             <td class="num">{% if row.kind in ['zero', 'avg'] or row.rate is none %}—{% else %}{{ '%.2f'|format(row.rate) }}{% endif %}</td>
                             <td class="col-nowrap">{{ row.tier or '—' }}</td>
-                            <td class="num"><a href="{{ score_detail_url }}" title="查看超时评分明细" style="text-decoration:none"><span class="score-pill {% if row.score >= 100 %}score-100{% elif row.score >= 80 %}score-80{% elif row.score >= 60 %}score-60{% else %}score-0{% endif %}">{{ '%.2f'|format(row.score) }}</span></a></td>
+                            <td class="num">{% if can_view_details is not defined or can_view_details %}<a href="{{ score_detail_url }}" title="查看超时评分明细" style="text-decoration:none"><span class="score-pill {% if row.score >= 100 %}score-100{% elif row.score >= 80 %}score-80{% elif row.score >= 60 %}score-60{% else %}score-0{% endif %}">{{ '%.2f'|format(row.score) }}</span></a>{% else %}<span class="score-pill {% if row.score >= 100 %}score-100{% elif row.score >= 80 %}score-80{% elif row.score >= 60 %}score-60{% else %}score-0{% endif %}">{{ '%.2f'|format(row.score) }}</span>{% endif %}</td>
                             <td>{{ row.remark or '—' }}</td>
                         </tr>
                         {% else %}
@@ -141,6 +152,7 @@
                 </table>
             </div>
         </div>
+        {% endif %}
     </div>
     {% include '_footer.html' %}
     <script>{{ ds_cards()|safe }}</script>

@@ -32,7 +32,24 @@ def open_ro(db_path: str) -> sqlite3.Connection:
     return conn
 
 
-def list_theaters(conn: sqlite3.Connection) -> list[str]:
+def list_theaters(
+    conn: sqlite3.Connection,
+    allowed_stores: set[str] | None = None,
+) -> list[str]:
+    if allowed_stores is not None:
+        cleaned = sorted({str(s).strip() for s in allowed_stores if str(s).strip()})
+        if not cleaned:
+            return []
+        placeholders = ",".join("?" for _ in cleaned)
+        return [
+            row["theater"]
+            for row in conn.execute(
+                "SELECT DISTINCT theater FROM chat_store "
+                f"WHERE theater IS NOT NULL AND theater != '' AND TRIM(IFNULL(store, '')) IN ({placeholders}) "
+                "ORDER BY theater",
+                cleaned,
+            )
+        ]
     return [
         row["theater"]
         for row in conn.execute(
@@ -48,6 +65,7 @@ def query_keyword_groups(
     theater: str | None = None,
     only_robot: bool = False,
     store_q: str | None = None,
+    allowed_stores: set[str] | None = None,
 ) -> dict[str, Any]:
     """按群名子串统计。theater 与门店搜索同时作用于所有统计；空关键字抛 KeywordError。"""
     kw = str(keyword or "").strip()
@@ -59,6 +77,14 @@ def query_keyword_groups(
 
     where = ["instr(lower(group_name), lower(?)) > 0"]
     params: list[Any] = [kw]
+    if allowed_stores is not None:
+        cleaned = sorted({str(s).strip() for s in allowed_stores if str(s).strip()})
+        if not cleaned:
+            where.append("1 = 0")
+        else:
+            placeholders = ",".join("?" for _ in cleaned)
+            where.append(f"TRIM(IFNULL(store, '')) IN ({placeholders})")
+            params.extend(cleaned)
     if theater:
         where.append("theater = ?")
         params.append(theater)
@@ -137,7 +163,7 @@ def query_keyword_groups(
             }
             for row in rows
         ],
-        "theaters": list_theaters(conn),
+        "theaters": list_theaters(conn, allowed_stores=allowed_stores),
         "synced_at": None,  # 由 app 从 data.json updated_at 填充（与 chat_store 同一次同步写入）
     }
 
@@ -161,6 +187,7 @@ def query_group_list(
     robot: str | None = "all",
     page: int | str | None = 1,
     size: int | str | None = 50,
+    allowed_stores: set[str] | None = None,
 ) -> dict[str, Any]:
     """群目录：按群名/群 ID、战区、门店、机器人状态筛选；size=None 时不分页。"""
     try:
@@ -188,6 +215,14 @@ def query_group_list(
 
     where: list[str] = []
     params: list[Any] = []
+    if allowed_stores is not None:
+        cleaned = sorted({str(s).strip() for s in allowed_stores if str(s).strip()})
+        if not cleaned:
+            where.append("1 = 0")
+        else:
+            placeholders = ",".join("?" for _ in cleaned)
+            where.append(f"TRIM(IFNULL(store, '')) IN ({placeholders})")
+            params.extend(cleaned)
     if keyword:
         where.append(
             "(instr(lower(ifnull(group_name, '')), lower(?)) > 0 "
@@ -242,5 +277,5 @@ def query_group_list(
         "page": page_no,
         "size": page_size,
         "rows": rows,
-        "theaters": list_theaters(conn),
+        "theaters": list_theaters(conn, allowed_stores=allowed_stores),
     }

@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=14">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=15">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=7">
     <style>
@@ -130,28 +130,28 @@
 {% endif %}
         <div class="summary-cards coverage-metrics group-metrics">
             <div class="card">
-                <h4>计入 KPI 超时</h4>
+                <h2>计入 KPI 超时</h2>
                 <div class="stat-row">
                     <span class="label">30 分钟规则 · 已剔除不计</span>
                     <span class="value">{{ counts.kpi_counted }}</span>
                 </div>
             </div>
             <div class="card">
-                <h4>仅展示（不计 KPI）</h4>
+                <h2>仅展示（不计 KPI）</h2>
                 <div class="stat-row">
                     <span class="label">10 分钟规则</span>
                     <span class="value">{{ counts.display_only }}</span>
                 </div>
             </div>
             <div class="card">
-                <h4>已剔除</h4>
+                <h2>已剔除</h2>
                 <div class="stat-row">
                     <span class="label">不计考核消息</span>
                     <span class="value">{{ counts.kpi_excluded }}</span>
                 </div>
             </div>
             <div class="card">
-                <h4>最近一次超时</h4>
+                <h2>最近一次超时</h2>
                 <div class="stat-row">
                     <span class="label">区间内</span>
                     <span class="value group-latest">{{ latest or '—' }}</span>

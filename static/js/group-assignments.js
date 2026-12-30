@@ -358,4 +358,85 @@
             }
         });
     }
+
+    /* 4. 导入订单群关联弹窗 */
+    var impOpen = document.getElementById('ga-import-open-btn');
+    var impRoot = document.getElementById('ga-import-modal-root');
+    var impClose = document.getElementById('ga-import-close-btn');
+    var impCancel = document.getElementById('ga-import-cancel-btn');
+    var impDone = document.getElementById('ga-import-done-btn');
+    var impForm = document.getElementById('ga-import-form');
+    var impFile = document.getElementById('ga-import-file');
+    var impSubmit = document.getElementById('ga-import-submit-btn');
+    var impResult = document.getElementById('ga-import-result');
+
+    function setImportModalOpen(open) {
+        if (!impRoot) return;
+        impRoot.hidden = !open;
+        if (window.MheroModalLock && typeof window.MheroModalLock.lock === 'function') {
+            if (open) window.MheroModalLock.lock();
+            else window.MheroModalLock.unlock();
+        }
+        if (open) {
+            if (impForm) impForm.reset();
+            if (impResult) { impResult.hidden = true; impResult.textContent = ''; }
+            if (impSubmit) { impSubmit.hidden = false; setBtnLoading(impSubmit, false); }
+            if (impDone) impDone.hidden = true;
+            if (impFile) impFile.focus();
+        }
+    }
+
+    if (impOpen && impRoot) {
+        impOpen.addEventListener('click', function () { setImportModalOpen(true); });
+        if (impClose) impClose.addEventListener('click', function () { setImportModalOpen(false); });
+        if (impCancel) impCancel.addEventListener('click', function () { setImportModalOpen(false); });
+        if (impDone) impDone.addEventListener('click', function () { window.location.reload(); });
+        impRoot.addEventListener('click', function (e) {
+            if (e.target === impRoot) setImportModalOpen(false);
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !impRoot.hidden) setImportModalOpen(false);
+        });
+    }
+
+    if (impForm && impFile) {
+        impForm.addEventListener('submit', async function (ev) {
+            ev.preventDefault();
+            var file = impFile.files && impFile.files[0];
+            if (!file) {
+                toast('warning', '请先选择需要导入的文件');
+                return;
+            }
+            var fd = new FormData();
+            fd.append('file', file);
+            setBtnLoading(impSubmit, true);
+            try {
+                var resp = await fetch('/api/group-assignments/import-order-links', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    body: fd
+                });
+                var data = {};
+                try { data = await resp.json(); } catch (_e) {}
+                if (!resp.ok || data.ok === false) {
+                    throw new Error(data.error || ('导入失败 ' + resp.status));
+                }
+                var r = data.result || {};
+                if (impResult) {
+                    impResult.innerHTML =
+                        '<div><strong>导入完成</strong>：共处理 ' + (r.rows_imported || 0) + ' 条有效记录</div>' +
+                        '<div>新增群车架号关联：<strong>' + (r.groups_newly_linked_vin || 0) + '</strong> 个（共更新 ' + (r.groups_vin_updated || 0) + ' 个）</div>' +
+                        '<div>新增客户用户群关联：<strong>' + (r.owners_newly_linked_group || 0) + '</strong> 人</div>' +
+                        '<div>新增客户企微关联：<strong>' + (r.owners_newly_linked_ewid || 0) + '</strong> 人</div>';
+                    impResult.hidden = false;
+                }
+                if (impSubmit) impSubmit.hidden = true;
+                if (impDone) impDone.hidden = false;
+                toast('success', '订单群关联已导入并完成更新');
+            } catch (err) {
+                toast('error', err.message || '导入失败');
+                setBtnLoading(impSubmit, false);
+            }
+        });
+    }
 })();

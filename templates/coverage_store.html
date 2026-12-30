@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=14">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=15">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=7">
     <style>
@@ -151,28 +151,28 @@
         {% else %}
         <div class="summary-cards coverage-metrics">
             <div class="card">
-                <h4>群总数</h4>
+                <h2>群总数</h2>
                 <div class="stat-row">
                     <span class="label">{{ detail.theater or '未归属区域' }}</span>
                     <span class="value">{{ detail.group_count }}</span>
                 </div>
             </div>
             <div class="card">
-                <h4>已拉机器人</h4>
+                <h2>已拉机器人</h2>
                 <div class="stat-row">
                     <span class="label">客户群</span>
                     <span class="value">{{ detail.robot_count }}</span>
                 </div>
             </div>
             <div class="card">
-                <h4>未拉机器人</h4>
+                <h2>未拉机器人</h2>
                 <div class="stat-row">
                     <span class="label">客户群</span>
                     <span class="value">{{ detail.pending_count }}</span>
                 </div>
             </div>
             <div class="card sd-clickable" role="button" tabindex="0" title="点击查看超时预警明细" data-sd-title="{{ detail.store }} · 超时预警明细" data-sd-events="{{ {'store': detail.store, 'start': filters.date_from, 'end': filters.date_to}|tojson|forceescape }}">
-                <h4>超时预警</h4>
+                <h2>超时预警</h2>
                 <div class="stat-row">
                     <span class="label">计入 · 剔除 {{ detail.excluded|length }}</span>
                     <span class="value">{{ detail.events|length }}</span>

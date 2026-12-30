@@ -143,13 +143,77 @@ def _pack(rows: list[dict]) -> dict[str, Any]:
     }
 
 
-def _filter(rows: list[dict], theater: str, query: str, segment_stores: set[str] | None = None) -> list[dict]:
+def _filter(
+    rows: list[dict],
+    theater: str,
+    query: str,
+    segment_stores: set[str] | None = None,
+    allowed_stores: set[str] | None = None,
+) -> list[dict]:
     return [
         row
         for row in rows
         if row_visible(row, theater, query)
         and (segment_stores is None or (row.get("name") or "") in segment_stores)
+        and (allowed_stores is None or (row.get("name") or "") in allowed_stores)
     ]
+
+
+def scope_data_for_stores(data: dict | None, allowed_stores: set[str] | None) -> dict | None:
+    """按绑定门店集合裁剪 data.json 汇总与月度结构，避免门店角色看到他店或全国统计。"""
+    if data is None or allowed_stores is None:
+        return data
+
+    def _clip_dataset(node: dict | None) -> dict[str, Any]:
+        raw = ((node or {}).get("store_stats") or {})
+        clipped = {name: int(cnt) for name, cnt in raw.items() if name in allowed_stores}
+        return {
+            "group_count": sum(clipped.values()),
+            "store_count": len(clipped),
+            "store_stats": clipped,
+        }
+
+    stats = data.get("stats") or {}
+    nat = stats.get("national") or {}
+    nat_all = _clip_dataset(nat.get("all"))
+    nat_flt = _clip_dataset(nat.get("filter"))
+    after = stats.get("after_may1") or {}
+    after_all = _clip_dataset(after.get("all"))
+    after_flt = _clip_dataset(after.get("filter"))
+
+    monthly = stats.get("monthly") or {}
+    monthly_data = {}
+    for month_key, bucket in (monthly.get("data") or {}).items():
+        if not isinstance(bucket, dict):
+            continue
+        m_all = _clip_dataset(bucket.get("all"))
+        m_flt = _clip_dataset(bucket.get("filter"))
+        monthly_data[month_key] = {"all": m_all, "filter": m_flt}
+
+    orig_summary = data.get("summary") or {}
+    scoped_summary = {
+        **orig_summary,
+        "all_total": nat_all["group_count"],
+        "all_valid": nat_all["group_count"],
+        "all_invalid": 0,
+        "filter_total": nat_flt["group_count"],
+        "filter_valid": nat_flt["group_count"],
+        "filter_invalid": 0,
+        "robots": [],
+    }
+    return {
+        "updated_at": data.get("updated_at") or "",
+        "summary": scoped_summary,
+        "stats": {
+            "national": {"all": nat_all, "filter": nat_flt},
+            "after_may1": {"all": after_all, "filter": after_flt},
+            "monthly": {
+                "months": list(monthly.get("months") or []),
+                "years": list(monthly.get("years") or []),
+                "data": monthly_data,
+            },
+        },
+    }
 
 
 def build_coverage_view(
@@ -158,11 +222,14 @@ def build_coverage_view(
     query: str,
     db_path: str,
     segment: str = "",
+    allowed_stores: set[str] | None = None,
 ) -> dict[str, Any]:
     theater = (theater or "").strip()
     query = (query or "").strip()
     segment = (segment or "").strip()
     directory = load_directory(db_path)
+    if allowed_stores is not None:
+        directory = [row for row in directory if (row.get("name") or "") in allowed_stores]
     by_name = {row["name"]: row for row in directory}
     code_by_name = groups_client.canonical_store_codes_by_name()
     store_meta = {
@@ -170,14 +237,21 @@ def build_coverage_view(
         for row in directory
     }
     for name in collect_store_names(data):
+        if allowed_stores is not None and name not in allowed_stores:
+            continue
         store_meta.setdefault(name, {"theater": "", "code": code_by_name.get(name, "")})
 
-    theaters = directory_theaters(db_path)
-    if theater and theater not in theaters:
-        theaters = sorted(set(theaters) | {theater})
-
-    segments = [s for s in groups_client.list_segments() if s.get("slug") != "all-active"]
-    segment_stores = groups_client.segment_store_names(segment) if segment else None
+    if allowed_stores is not None:
+        theaters = sorted({(row.get("theater") or "").strip() for row in directory if (row.get("theater") or "").strip()})
+        segments = []
+        segment = ""
+        segment_stores = None
+    else:
+        theaters = directory_theaters(db_path)
+        if theater and theater not in theaters:
+            theaters = sorted(set(theaters) | {theater})
+        segments = [s for s in groups_client.list_segments() if s.get("slug") != "all-active"]
+        segment_stores = groups_client.segment_store_names(segment) if segment else None
 
     stats = (data or {}).get("stats") or {}
     national_block = stats.get("national") or {}
@@ -192,6 +266,7 @@ def build_coverage_view(
             theater,
             query,
             segment_stores,
+            allowed_stores,
         )
     )
     after = _pack(
@@ -204,6 +279,7 @@ def build_coverage_view(
             theater,
             query,
             segment_stores,
+            allowed_stores,
         )
     )
     qs_pairs = [
@@ -231,17 +307,20 @@ def allowed_store_names(
     query: str,
     db_path: str,
     segment: str = "",
+    allowed_stores: set[str] | None = None,
 ) -> set[str] | None:
-    """无筛选时返回 None（不过滤）。有筛选时返回允许导出的店名。"""
+    """无筛选时返回 None（不过滤）。有筛选或存在门店权限范围时返回允许导出的店名。"""
     theater = (theater or "").strip()
     query = (query or "").strip()
     segment = (segment or "").strip()
     if not theater and not query and not segment:
-        return None
-    segment_stores = groups_client.segment_store_names(segment) if segment else None
+        return set(allowed_stores) if allowed_stores is not None else None
+    segment_stores = groups_client.segment_store_names(segment) if segment and allowed_stores is None else None
     directory = load_directory(db_path)
     by_name = {row["name"]: row for row in directory}
     names = set(by_name) | collect_store_names(data)
+    if allowed_stores is not None:
+        names &= allowed_stores
     allowed: set[str] = set()
     for name in names:
         info = by_name.get(name) or {}

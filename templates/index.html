@@ -10,7 +10,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=14">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=15">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
 </head>
 <body>
@@ -26,10 +26,18 @@
             <div class="ant-page-header-heading">
                 <h1>拉群覆盖</h1>
             </div>
-            {% if has_data %}<div class="ant-page-header-actions"><a class="ant-btn" data-antd-export data-loading-text="导出中" href="/api/export-all{% if coverage.qs %}?{{ coverage.qs }}{% endif %}" title="序号｜店名｜全量群数｜拉机器人群数｜拉群率｜剩余待拉群数"><svg class="ai" aria-hidden="true"><use href="#i-download"/></svg><span data-btn-label>导出总表 CSV</span></a></div>{% endif %}
+            {% if has_data and (can_export is not defined or can_export) %}<div class="ant-page-header-actions"><a class="ant-btn" data-antd-export data-loading-text="导出中" href="/api/export-all{% if coverage.qs %}?{{ coverage.qs }}{% endif %}" title="序号｜店名｜全量群数｜拉机器人群数｜拉群率｜剩余待拉群数"><svg class="ai" aria-hidden="true"><use href="#i-download"/></svg><span data-btn-label>导出总表 CSV</span></a></div>{% endif %}
         </header>
 
-        {% if not has_data %}
+        {% if store_unbound %}
+        <div class="no-data">
+            <div class="ant-empty">
+                <div class="ant-empty-image"><svg class="ai" aria-hidden="true"><use href="#i-inbox"/></svg></div>
+                <h2 class="ant-empty-title">尚未绑定门店</h2>
+                <p class="ant-empty-desc">当前门店账号未绑定具体门店，请联系管理员配置门店范围后再查看。</p>
+            </div>
+        </div>
+        {% elif not has_data %}
         <div class="no-data">
             <div class="ant-empty">
                 <div class="ant-empty-image"><svg class="ai" aria-hidden="true"><use href="#i-inbox"/></svg></div>
@@ -41,7 +49,7 @@
         <div class="results">
             <div class="summary-cards">
                 <div class="card">
-                    <h4>全量客户群</h4>
+                    <h2>全量客户群</h2>
                     <div class="stat-row">
                         <span class="label">群总数</span>
                         <span class="value">{{ data.summary.all_total }}</span>
@@ -56,7 +64,7 @@
                     </div>
                 </div>
                 <div class="card">
-                    <h4>已拉超时提醒机器人</h4>
+                    <h2>已拉超时提醒机器人</h2>
                     {% if data.summary.robots %}
                     <div class="stat-row">
                         <span class="label">账号</span>
@@ -131,7 +139,7 @@
                     {% for row in rows %}
                     <tr>
                         <td>{{ loop.index }}</td>
-                        <td data-card-title><a class="store-link" href="{{ coverage_store_href(row.name, coverage.theater, coverage.q, code=row.code) }}">{{ row.name | nobreak_tail }}</a></td>
+                        <td data-card-title>{% if can_view_details is not defined or can_view_details %}<a class="store-link" href="{{ coverage_store_href(row.name, coverage.theater, coverage.q, code=row.code) }}">{{ row.name | nobreak_tail }}</a>{% else %}{{ row.name | nobreak_tail }}{% endif %}</td>
                         <td>{% if row.theater %}<a class="store-link" href="{{ theater_href(row.theater, request.args.get('start', ''), request.args.get('end', '')) }}"><span>{{ row.theater | nobreak_tail }}</span><svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}—{% endif %}</td>
                         <td>{{ row.group_count }}</td>
                         <td>{{ row.robot_group_count }}</td>
@@ -156,9 +164,9 @@
                         <h3>全量用户群</h3>
                         <div class="big-number">{{ coverage.national.all_groups }}</div>
                         <div class="sub-stat">涉及 <strong>{{ coverage.national.all_stores }}</strong> 家门店</div>
-                        <div class="export-row">
+                        {% if can_export is not defined or can_export %}<div class="export-row">
                             <a class="export-link" data-antd-export data-loading-text="导出中" href="/api/export?scope=national&dataset=all{% if coverage.qs %}&amp;{{ coverage.qs }}{% endif %}"><svg class="ai" aria-hidden="true"><use href="#i-download"/></svg><span data-btn-label>导出各店群数量 CSV</span></a>
-                        </div>
+                        </div>{% endif %}
                         <details class="store-details">
                             <summary>查看各店群数量</summary>
                             {{ coverage_table(coverage.national.all_rows, 'national-all') }}
@@ -168,9 +176,9 @@
                         <h3>已拉超时提醒机器人</h3>
                         <div class="big-number">{{ coverage.national.robot_groups }}</div>
                         <div class="sub-stat">涉及 <strong>{{ coverage.national.robot_stores }}</strong> 家门店</div>
-                        <div class="export-row">
+                        {% if can_export is not defined or can_export %}<div class="export-row">
                             <a class="export-link" data-antd-export data-loading-text="导出中" href="/api/export?scope=national&dataset=filter{% if coverage.qs %}&amp;{{ coverage.qs }}{% endif %}"><svg class="ai" aria-hidden="true"><use href="#i-download"/></svg><span data-btn-label>导出各店群数量 CSV</span></a>
-                        </div>
+                        </div>{% endif %}
                         <details class="store-details">
                             <summary>查看各店群数量</summary>
                             {{ coverage_table(coverage.national.robot_rows, 'national-robot') }}
@@ -185,9 +193,9 @@
                         <h3>全量用户群（2026-05-01后新建）</h3>
                         <div class="big-number">{{ coverage.after_may1.all_groups }}</div>
                         <div class="sub-stat">涉及 <strong>{{ coverage.after_may1.all_stores }}</strong> 家门店</div>
-                        <div class="export-row">
+                        {% if can_export is not defined or can_export %}<div class="export-row">
                             <a class="export-link" data-antd-export data-loading-text="导出中" href="/api/export?scope=after_may1&dataset=all{% if coverage.qs %}&amp;{{ coverage.qs }}{% endif %}"><svg class="ai" aria-hidden="true"><use href="#i-download"/></svg><span data-btn-label>导出各店群数量 CSV</span></a>
-                        </div>
+                        </div>{% endif %}
                         <details class="store-details">
                             <summary>查看各店群数量</summary>
                             {{ coverage_table(coverage.after_may1.all_rows, 'after-all') }}
@@ -197,9 +205,9 @@
                         <h3>已拉超时提醒机器人（2026-05-01后新建）</h3>
                         <div class="big-number">{{ coverage.after_may1.robot_groups }}</div>
                         <div class="sub-stat">涉及 <strong>{{ coverage.after_may1.robot_stores }}</strong> 家门店</div>
-                        <div class="export-row">
+                        {% if can_export is not defined or can_export %}<div class="export-row">
                             <a class="export-link" data-antd-export data-loading-text="导出中" href="/api/export?scope=after_may1&dataset=filter{% if coverage.qs %}&amp;{{ coverage.qs }}{% endif %}"><svg class="ai" aria-hidden="true"><use href="#i-download"/></svg><span data-btn-label>导出各店群数量 CSV</span></a>
-                        </div>
+                        </div>{% endif %}
                         <details class="store-details">
                             <summary>查看各店群数量</summary>
                             {{ coverage_table(coverage.after_may1.robot_rows, 'after-robot') }}
@@ -258,16 +266,17 @@
     </div>
     {% include '_footer.html' %}
 
-    {% if has_data %}
+    {% if has_data and not store_unbound %}
     <script>
         window.MONTHLY_DATA = {{ data.stats.monthly.data | tojson }};
         window.MONTHLY_MONTHS = {{ data.stats.monthly.months | tojson }};
         window.STORE_META = {{ coverage.store_meta | tojson }};
         window.LIST_FILTER = {{ coverage.list_filter | tojson }};
+        window.CAN_VIEW_DETAILS = {{ 'true' if (can_view_details is not defined or can_view_details) else 'false' }};
     </script>
     {% endif %}
     <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=2"></script>
-    <script src="{{ url_for('static', filename='js/display.js') }}?v=9"></script>
+    <script src="{{ url_for('static', filename='js/display.js') }}?v=10"></script>
     <script>{{ ds_cards()|safe }}</script>
 </body>
 </html>

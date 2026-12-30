@@ -5,6 +5,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const DAY = ['', '一', '二', '三', '四', '五', '六', '日'];
     const $ = (id) => document.getElementById(id);
     const esc = (t) => FB.escapeHtml(String(t == null ? '' : t));
+    const tableEl = $('rules-table');
+    let canEdit = !tableEl || tableEl.dataset.canEdit !== '0';
     let rules = [];
     let editing = null;
     let polling = null;
@@ -54,6 +56,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function render(payload) {
+        if (payload && typeof payload.can_edit === 'boolean') canEdit = payload.can_edit;
         rules = payload.rules || [];
         const tbody = document.querySelector('#rules-table tbody');
         tbody.innerHTML = rules.length ? rules.map((g, i) => {
@@ -63,15 +66,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 esc(h.effective_from + ' ~ ' + (h.effective_to || '…') + ' · ' + h.minutes + ' 分钟 · ' + h.start_time + '-' + h.end_time + (h.enabled ? '' : ' · 停用'))).join('<br>') + '</div>' : '';
             const auditBits = [c.updated_by ? '更新人：' + c.updated_by : '', c.updated_at ? String(c.updated_at).slice(0, 16) : ''].filter(Boolean);
             const audit = auditBits.length ? '<div class="hist">' + esc(auditBits.join(' · ')) + '</div>' : '';
+            const writeOps = canEdit
+                ? '<button type="button" class="ant-btn ant-btn-sm" data-edit="' + i + '"><svg class="ai" aria-hidden="true"><use href="#i-edit"/></svg>编辑</button>' +
+                  '<button type="button" class="ant-btn ant-btn-sm" data-toggle="' + i + '">' + (c.enabled ? '停用' : '启用') + '</button>' +
+                  '<button type="button" class="ant-btn ant-btn-sm ant-btn-danger" data-delete="' + i + '"><svg class="ai" aria-hidden="true"><use href="#i-delete"/></svg>删除</button>'
+                : '';
             return '<tr><td data-card-title><strong class="rule-name ds-text-pretty">' + esc(c.name) + '</strong>' + (c.note ? '<div class="hist ds-text-pretty">' + esc(c.note) + '</div>' : '') + audit + hist + '</td>' +
                 '<td><span class="ds-nowrap">' + esc(c.minutes) + ' 分钟</span></td><td>' + daysHtml(c.days) + '</td><td><span class="ds-nowrap">' + esc(c.start_time + ' - ' + c.end_time) + '</span></td>' +
                 '<td><span class="ds-nowrap">' + esc(c.effective_from) + ' 起</span>' + (c.effective_to ? '<br>至 <span class="ds-nowrap">' + esc(c.effective_to) + '</span>' : '') + '</td>' +
                 '<td>' + (c.enabled ? '<span class="ant-tag ant-tag-success">启用</span>' : '<span class="ant-tag">停用</span>') + '</td>' +
                 '<td>' + (c.counts_for_kpi ? '<span class="ant-tag ant-tag-processing">计入 KPI</span>' : '<span class="ant-tag ant-tag-warning kpi-off">仅展示，不计 KPI</span>') + '</td>' +
                 '<td><div class="ops"><a class="ant-btn ant-btn-sm" data-rule-log="' + i + '" href="' + esc(logHref) + '"><svg class="ai" aria-hidden="true"><use href="#i-right"/></svg>查看触发记录</a>' +
-                '<button type="button" class="ant-btn ant-btn-sm" data-edit="' + i + '"><svg class="ai" aria-hidden="true"><use href="#i-edit"/></svg>编辑</button>' +
-                '<button type="button" class="ant-btn ant-btn-sm" data-toggle="' + i + '">' + (c.enabled ? '停用' : '启用') + '</button>' +
-                '<button type="button" class="ant-btn ant-btn-sm ant-btn-danger" data-delete="' + i + '"><svg class="ai" aria-hidden="true"><use href="#i-delete"/></svg>删除</button></div></td></tr>';
+                writeOps + '</div></td></tr>';
         }).join('') : '<tr><td colspan="8" class="cl-muted" style="text-align:center">暂无规则</td></tr>';
         const a = payload.archive || {};
         $('archive-info').textContent = a.days ? '已覆盖消息记录 ' + a.from + ' ~ ' + a.to + '（' + a.days + ' 天）' : '暂无消息记录';
@@ -136,6 +142,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const form = $('rule-form');
+    if (!form) {
+        load();
+        return;
+    }
     let kpiConfirmedKey = null;
     let modalSession = 0;
     let submitInFlight = false;
@@ -360,21 +370,21 @@ document.addEventListener('DOMContentLoaded', () => {
             FB.setButtonLoading(btn, false);
         }
     });
-    $('btn-new').addEventListener('click', () => openModal(null));
-    $('rule-x').addEventListener('click', closeModal);
-    $('rule-cancel').addEventListener('click', closeModal);
-    $('rule-mask').addEventListener('click', closeModal);
-    $('kpi-confirm-mask').addEventListener('click', () => finishKpiConfirm(false));
-    $('kpi-confirm-cancel').addEventListener('click', () => finishKpiConfirm(false));
-    $('kpi-confirm-ok').addEventListener('click', () => finishKpiConfirm(true));
+    if ($('btn-new')) $('btn-new').addEventListener('click', () => openModal(null));
+    if ($('rule-x')) $('rule-x').addEventListener('click', closeModal);
+    if ($('rule-cancel')) $('rule-cancel').addEventListener('click', closeModal);
+    if ($('rule-mask')) $('rule-mask').addEventListener('click', closeModal);
+    if ($('kpi-confirm-mask')) $('kpi-confirm-mask').addEventListener('click', () => finishKpiConfirm(false));
+    if ($('kpi-confirm-cancel')) $('kpi-confirm-cancel').addEventListener('click', () => finishKpiConfirm(false));
+    if ($('kpi-confirm-ok')) $('kpi-confirm-ok').addEventListener('click', () => finishKpiConfirm(true));
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
-        if (!$('delete-confirm').hidden) closeDeleteConfirm();
-        else if (!$('toggle-confirm').hidden) closeToggleConfirm();
-        else if (!$('kpi-confirm').hidden) finishKpiConfirm(false);
-        else if (!$('rule-modal').hidden) closeModal();
+        if ($('delete-confirm') && !$('delete-confirm').hidden) closeDeleteConfirm();
+        else if ($('toggle-confirm') && !$('toggle-confirm').hidden) closeToggleConfirm();
+        else if ($('kpi-confirm') && !$('kpi-confirm').hidden) finishKpiConfirm(false);
+        else if ($('rule-modal') && !$('rule-modal').hidden) closeModal();
     });
-    $('btn-recompute').addEventListener('click', async () => {
+    if ($('btn-recompute')) $('btn-recompute').addEventListener('click', async () => {
         const btn = $('btn-recompute');
         FB.setButtonLoading(btn, true);
         try {

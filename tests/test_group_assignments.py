@@ -266,6 +266,7 @@ def test_group_assignments_page_filters_assign_and_rbac(monkeypatch):
         "/group-assignments/batch-assign",
         "/api/group-assignments/assign",
         "/api/group-assignments/batch-assign",
+        "/api/group-assignments/import-order-links",
     }
 
     # 只读态下隐藏编辑列且所有写接口返回 403
@@ -562,3 +563,85 @@ vm.runInNewContext(source, ctx);
 """.replace("SOURCE", json.dumps(str(ROOT / "static" / "js" / "groups-list.js")))
         res = subprocess.run([node, "-e", script], cwd=ROOT, check=True, capture_output=True, text=True, timeout=10)
         assert res.stdout.strip() == "ok"
+
+
+def test_group_assignments_import_order_links_endpoint_and_ui(monkeypatch):
+    monkeypatch.setattr(groups_client, "fetch_group_assignments", lambda **kw: _sample_groups_api_payload())
+    monkeypatch.setattr(groups_client, "enrich_group_rows_entities", lambda rows, **kw: rows)
+
+    called = {}
+
+    def fake_import(filename, content, *, actor="", actor_role="", timeout=60.0):
+        called["filename"] = filename
+        called["size"] = len(content)
+        called["actor"] = actor
+        called["actor_role"] = actor_role
+        return {
+            "ok": True,
+            "result": {
+                "rows_imported": 103,
+                "groups_newly_linked_vin": 89,
+                "groups_vin_updated": 90,
+                "owners_newly_linked_group": 83,
+                "owners_newly_linked_ewid": 17,
+            },
+        }
+
+    refresh_calls = []
+    monkeypatch.setattr(groups_client, "import_order_group_links_remote", fake_import)
+    monkeypatch.setattr(
+        stc_app,
+        "maybe_refresh_from_groups_export",
+        lambda **kw: refresh_calls.append(kw) or True,
+    )
+
+    tc = stc_app.app.test_client()
+
+    # 只读角色不可见导入按钮且接口返回 403
+    monkeypatch.setattr(stc_app, "_can_edit_group_assignments", lambda: False)
+    page_ro = tc.get("/group-assignments")
+    assert page_ro.status_code == 200
+    html_ro = page_ro.get_data(as_text=True)
+    assert "ga-import-open-btn" not in html_ro
+    r403 = tc.post(
+        "/api/group-assignments/import-order-links",
+        data={"file": (io.BytesIO(b"PK\x03\x04dummy"), "orders.xlsx")},
+        content_type="multipart/form-data",
+    )
+    assert r403.status_code == 403
+
+    # 督导/管理员可见导入按钮与弹窗，且不泄露工程术语
+    monkeypatch.setattr(stc_app, "_can_edit_group_assignments", lambda: True)
+    monkeypatch.setattr(stc_app, "_actor", lambda: "刘超")
+    monkeypatch.setattr(stc_app, "_actor_role", lambda: "admin")
+    page_ed = tc.get("/group-assignments")
+    assert page_ed.status_code == 200
+    html_ed = page_ed.get_data(as_text=True)
+    assert "导入订单群关联" in html_ed
+    assert "ga-import-modal-root" in html_ed
+    body_only = html_ed.split("<body>", 1)[1].split("<script", 1)[0]
+    for forbidden in ("unionid", "external_userid", "SQLite", "JSON", "▼", "▾"):
+        assert forbidden not in body_only
+
+    # 非法后缀返回 400
+    r400 = tc.post(
+        "/api/group-assignments/import-order-links",
+        data={"file": (io.BytesIO(b"hello"), "orders.txt")},
+        content_type="multipart/form-data",
+    )
+    assert r400.status_code == 400
+
+    # 合法 xlsx 上传透传成功并触发本地库刷新
+    refresh_calls.clear()
+    r200 = tc.post(
+        "/api/group-assignments/import-order-links",
+        data={"file": (io.BytesIO(b"PK\x03\x04xlsx-bytes"), "orders.xlsx")},
+        content_type="multipart/form-data",
+    )
+    assert r200.status_code == 200
+    body = r200.get_json()
+    assert body["ok"] is True
+    assert body["result"]["groups_newly_linked_vin"] == 89
+    assert called == {"filename": "orders.xlsx", "size": 14, "actor": "刘超", "actor_role": "admin"}
+    assert refresh_calls == [{"min_interval": 0.0, "async_run": False, "force": True}]
+

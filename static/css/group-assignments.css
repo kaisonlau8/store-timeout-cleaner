@@ -453,3 +453,88 @@
         height: 24px;
     }
 }
+
+.ga-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(15, 23, 42, 0.45);
+}
+.ga-modal-backdrop[hidden] {
+    display: none;
+}
+.ga-modal {
+    width: 100%;
+    max-width: 520px;
+    max-height: calc(100vh - 48px);
+    display: flex;
+    flex-direction: column;
+    background: var(--ant-color-bg-container, #fff);
+    border-radius: var(--radius-2xl, 16px);
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+    overflow: hidden;
+}
+.ga-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--ant-color-split, #ebebeb);
+}
+.ga-modal-head h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--color-text-primary, #0a0a0a);
+}
+.ga-modal-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: var(--radius-md, 8px);
+    background: transparent;
+    color: var(--color-text-secondary, #737373);
+    cursor: pointer;
+}
+.ga-modal-close:hover {
+    background: var(--color-badge-neutral-background, #f5f5f5);
+    color: var(--color-text-primary, #0a0a0a);
+}
+.ga-modal-body {
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+}
+.ga-file-input {
+    padding: 7px 12px;
+    height: auto;
+    line-height: 1.5;
+}
+.ga-import-result {
+    padding: 14px 16px;
+    border-radius: var(--radius-xl, 12px);
+    background: var(--color-pill-tab-blue-selected-background, #eff6ff);
+    border: 1px solid var(--color-status-blue-background, #bfdbfe);
+    font: var(--type-body-2);
+    color: var(--color-text-primary, #0a0a0a);
+    line-height: 1.7;
+}
+.ga-import-result[hidden] {
+    display: none;
+}
+.ga-modal-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding-top: 4px;
+}

@@ -270,6 +270,62 @@ def resolve_store(raw_name_or_code: str | None) -> dict[str, Any] | None:
     return None
 
 
+def lookup_group_assignment_local(room_id: str | None) -> dict[str, Any] | None:
+    """仅从本地快照或 store_groups.sqlite3 查询单个客户群当前归属状态与区域，不触发额外 HTTP。"""
+    rid = str(room_id or "").strip()
+    if not rid or _is_groups_disabled():
+        return None
+    if _resolve_export_path() is not None or _CACHE["payload"]:
+        if is_available():
+            idx = _CACHE["idx"]
+            ga = (idx.get("group_assignments") or {}).get(rid)
+            if isinstance(ga, dict):
+                tc = str(ga.get("target_code") or "").strip().upper()
+                st = (idx.get("by_code_upper") or {}).get(tc) or (idx.get("by_code") or {}).get(tc) if tc else None
+                return {
+                    "room_id": rid,
+                    "status": str(ga.get("status") or "").strip(),
+                    "target_code": tc,
+                    "target_name": str((st or {}).get("name") or "").strip(),
+                    "target_region": normalize_region((st or {}).get("region") or ga.get("target_region") or ""),
+                }
+    db_path = _resolve_groups_db_path()
+    if db_path is not None:
+        conn: sqlite3.Connection | None = None
+        try:
+            uri = f"file:{urllib.parse.quote(str(db_path.resolve()))}?mode=ro"
+            conn = sqlite3.connect(uri, uri=True, timeout=1.5)
+            conn.row_factory = sqlite3.Row
+            tables = {str(r[0]) for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            if "group_assignments" in tables:
+                cols = {str(r[1]) for r in conn.execute("PRAGMA table_info(group_assignments)").fetchall()}
+                if "room_id" in cols and "status" in cols and "target_code" in cols:
+                    row = conn.execute(
+                        "SELECT g.room_id, g.status, g.target_code, s.name AS target_name, s.region AS target_region "
+                        "FROM group_assignments g "
+                        "LEFT JOIN canonical_stores s ON UPPER(s.code) = UPPER(g.target_code) "
+                        "WHERE g.room_id = ? LIMIT 1",
+                        (rid,),
+                    ).fetchone()
+                    if row is not None:
+                        return {
+                            "room_id": rid,
+                            "status": str(row["status"] or "").strip(),
+                            "target_code": str(row["target_code"] or "").strip().upper(),
+                            "target_name": str(row["target_name"] or "").strip(),
+                            "target_region": normalize_region(row["target_region"] or ""),
+                        }
+        except (sqlite3.Error, OSError):
+            pass
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except sqlite3.Error:
+                    pass
+    return None
+
+
 def resolve_group(
     room_id: str | None,
     raw_store: str | None = None,
@@ -734,6 +790,70 @@ def batch_assign_groups_remote(
             "actor_role": actor_role,
         },
     )
+
+
+def import_order_group_links_remote(
+    filename: str,
+    content: bytes,
+    *,
+    actor: str = "",
+    actor_role: str = "",
+    timeout: float = 60.0,
+) -> dict[str, Any]:
+    """将上传的订单-车架号-客户群关联表透传至 m-hero-groups 持久化并重算关联。"""
+    base = _groups_api_base()
+    if not base:
+        raise GroupsApiError("客户群归属服务暂未启用", status_code=503)
+    safe_name = os.path.basename(str(filename or "order_group_links.xlsx")).replace('"', "").replace("\r", "").replace("\n", "") or "order_group_links.xlsx"
+    boundary = f"----MHeroOrderLinks{int(time.time() * 1000)}"
+    parts: list[bytes] = []
+    for k, v in (("actor", actor or ""), ("actor_role", actor_role or "")):
+        if v:
+            parts.append(
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="{k}"\r\n\r\n'
+                f"{v}\r\n".encode("utf-8")
+            )
+    ctype = (
+        "text/csv; charset=utf-8"
+        if safe_name.lower().endswith(".csv")
+        else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    parts.append(
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="file"; filename="{safe_name}"\r\n'
+        f"Content-Type: {ctype}\r\n\r\n".encode("utf-8")
+        + bytes(content)
+        + b"\r\n"
+    )
+    parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+    body = b"".join(parts)
+
+    headers = _groups_api_headers(json_body=False)
+    headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
+    req = urllib.request.Request(
+        f"{base}/api/v1/groups/import-order-links",
+        data=body,
+        headers=headers,
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8")
+            parsed = json.loads(raw) if raw else {}
+            return parsed if isinstance(parsed, dict) else {}
+    except urllib.error.HTTPError as exc:
+        err_msg = "导入失败，请稍后重试"
+        try:
+            err_body = exc.read().decode("utf-8", errors="ignore")
+            parsed = json.loads(err_body) if err_body else {}
+            if isinstance(parsed, dict) and parsed.get("error"):
+                err_msg = str(parsed["error"])
+        except Exception:
+            pass
+        raise GroupsApiError(err_msg, status_code=exc.code) from None
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        raise GroupsApiError("客户群关联服务暂不可用，请稍后重试", status_code=502) from None
 
 
 def _extract_host_name(host_header: str) -> str:

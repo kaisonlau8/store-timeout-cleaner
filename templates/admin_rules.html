@@ -8,7 +8,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=14">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=15">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-rules.css') }}?v=10">
 </head>
@@ -24,10 +24,12 @@
             <div class="ant-page-header-heading">
                 <h1>统计判定规则</h1>
             </div>
+            {% if can_edit_rules is not defined or can_edit_rules %}
             <div class="ant-page-header-actions rules-actions">
                 <button type="button" class="ant-btn" id="btn-recompute"><svg class="ai" aria-hidden="true"><use href="#i-reload"/></svg><span data-btn-label>全部重算</span></button>
                 <button type="button" class="ant-btn ant-btn-primary" id="btn-new"><svg class="ai" aria-hidden="true"><use href="#i-plus"/></svg><span data-btn-label>新建规则</span></button>
             </div>
+            {% endif %}
         </header>
 
         <div class="stat-block job-block" id="job-block" hidden>
@@ -41,7 +43,7 @@
         <div class="stat-block">
             <div class="table-head"><h2>统计判定规则列表</h2><span class="cl-muted" id="archive-info"></span></div>
             <div class="store-table-wrapper">
-                <table class="store-table rules-table" id="rules-table" data-ds-primary>
+                <table class="store-table rules-table" id="rules-table" data-ds-primary data-can-edit="{{ '1' if (can_edit_rules is not defined or can_edit_rules) else '0' }}">
                     <thead><tr><th data-card-title>规则名称</th><th>超时</th><th>生效星期</th><th>时段</th><th>生效日期</th><th>状态</th><th>KPI</th><th>操作</th></tr></thead>
                     <tbody><tr><td colspan="8" class="cl-muted" style="text-align:center">加载中</td></tr></tbody>
                 </table>
@@ -54,6 +56,7 @@
         </div>
     </div>
 
+    {% if can_edit_rules is not defined or can_edit_rules %}
     <div class="rule-mask" id="rule-mask" hidden></div>
     <div class="rule-modal" id="rule-modal" role="dialog" aria-modal="true" aria-labelledby="rule-title" hidden>
         <div class="rule-modal-head"><h2 id="rule-title">新建规则</h2><button type="button" class="rule-x ds-close" id="rule-x" aria-label="关闭"><svg class="ai" aria-hidden="true"><use href="#i-close"/></svg></button></div>
@@ -119,9 +122,10 @@
             </div>
         </div>
     </div>
+    {% endif %}
     {% include '_footer.html' %}
     <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=2"></script>
-    <script src="{{ url_for('static', filename='js/admin-rules.js') }}?v=12"></script>
+    <script src="{{ url_for('static', filename='js/admin-rules.js') }}?v=13"></script>
     <script>{{ ds_cards()|safe }}</script>
 </body>
 </html>
