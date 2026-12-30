@@ -12,7 +12,7 @@
     <style>{{ ds_css()|safe }}</style>
     {% include '_range_assets.html' %}
     {% from '_range_picker.html' import picker with context %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=13">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=14">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=7">
     <style>
         .msg-cell { max-width: 420px; white-space: pre-wrap; word-break: break-word; }
@@ -22,7 +22,7 @@
 <body>
     {{ ds_sprite()|safe }}
     <header class="ant-header"><div class="in">
-        <a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='brand/logo-blue.png') }}" srcset="{{ url_for('static', filename='brand/logo-blue@2x.png') }} 2x" alt="猛士" height="28">超时机器人统计</a>
+        <a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='brand/logo-blue.png') }}" srcset="{{ url_for('static', filename='brand/logo-blue@2x.png') }} 2x" alt="猛士" height="28">企业微信管理</a>
         {% set nav_active = 'score' %}
         {% include '_nav.html' %}
         <span class="cl-meta">{{ start }} ~ {{ end }}</span>

@@ -596,7 +596,7 @@ def test_groups_list_export_preserves_formula_like_text_and_numeric_zero(directo
 def test_groups_page_has_tabs_list_table_and_management_title(directory_client):
     client, _, _ = directory_client
     html = client.get("/groups").get_data(as_text=True)
-    assert "<title>群管理 · 超时机器人统计</title>" in html
+    assert "<title>群管理 · 企业微信管理</title>" in html
     assert "<h1>群管理</h1>" in html
     assert "群名统计" not in html
     assert 'data-tab="list"' in html and 'data-tab="keyword"' in html

@@ -42,6 +42,7 @@ class NavMenuTests(unittest.TestCase):
             ('href="/"', "拉群覆盖"),
             ('href="/timeout"', "超时提醒"),
             ('href="/groups"', "群管理"),
+            ('href="/group-assignments"', "客户群归属"),
             ('href="/score"', "超时评分"),
             ('href="/notifications"', "通知管理"),
             ('href="/admin/rules"', "统计规则"),

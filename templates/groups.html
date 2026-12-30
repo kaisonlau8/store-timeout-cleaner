@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-    <title>群管理 · 超时机器人统计</title>
+    <title>群管理 · 企业微信管理</title>
     <link rel="icon" href="{{ url_for('static', filename='brand/favicon.ico') }}" sizes="any">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='brand/icon-16.png') }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='brand/icon-32.png') }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=13">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=14">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=7">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/groups-list.css') }}?v=2">
@@ -19,7 +19,7 @@
     {{ ds_sprite()|safe }}
     {% set groups_tab = 'keyword' if request.args.get('tab') == 'keyword' else 'list' %}
     <header class="ant-header"><div class="in">
-        <a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='brand/logo-blue.png') }}" srcset="{{ url_for('static', filename='brand/logo-blue@2x.png') }} 2x" alt="猛士" height="28">超时机器人统计</a>
+        <a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='brand/logo-blue.png') }}" srcset="{{ url_for('static', filename='brand/logo-blue@2x.png') }} 2x" alt="猛士" height="28">企业微信管理</a>
         {% set nav_active = 'groups' %}
         {% include '_nav.html' %}
         <span class="cl-meta" id="synced-at">群目录与关键字统计</span>

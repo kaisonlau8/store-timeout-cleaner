@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title>拉群覆盖周报</title>
+  <title>拉群覆盖周报 · 企业微信管理</title>
   <link rel="icon" href="{{ url_for('static', filename='brand/favicon.ico') }}">
   <meta name="theme-color" content="#ffffff">
   {% if ds_css is defined %}<style>{{ ds_css()|safe }}</style>{% endif %}
@@ -11,7 +11,7 @@
 <body>
   {% if ds_sprite is defined %}{{ ds_sprite()|safe }}{% endif %}
   <header class="ant-header"><div class="in">
-    <a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='brand/logo-blue.png') }}" srcset="{{ url_for('static', filename='brand/logo-blue@2x.png') }} 2x" alt="猛士" height="28">超时机器人统计</a>
+    <a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='brand/logo-blue.png') }}" srcset="{{ url_for('static', filename='brand/logo-blue@2x.png') }} 2x" alt="猛士" height="28">企业微信管理</a>
     {% set nav_active = 'coverage' %}
     {% include "_nav.html" %}
   </div></header>

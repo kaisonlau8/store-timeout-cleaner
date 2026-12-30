@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <title>客户群归属 · 企业微信管理</title>
+    <link rel="icon" href="{{ url_for('static', filename='brand/favicon.ico') }}" sizes="any">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='brand/icon-180.png') }}">
+    <meta name="theme-color" content="#ffffff">
+    <style>{{ ds_css()|safe }}</style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=14">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/group-assignments.css') }}?v=1">
+</head>
+<body>
+    {{ ds_sprite()|safe }}
+    <header class="ant-header"><div class="in">
+        <a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='brand/logo-blue.png') }}" srcset="{{ url_for('static', filename='brand/logo-blue@2x.png') }} 2x" alt="猛士" height="28">企业微信管理</a>
+        {% set nav_active = 'group_assignments' %}
+        {% include '_nav.html' %}
+    </div></header>
+
+    <div class="container">
+        <header class="ant-page-header">
+            <div class="ant-page-header-heading">
+                <h1>客户群归属</h1>
+            </div>
+            <div class="ant-page-header-actions">
+                <a class="ant-btn {{ 'ant-btn-primary' if status == 'pending' }}" href="/group-assignments?status=pending">待人工分配（{{ summary.groups_pending or 0 }}）</a>
+                <a class="ant-btn" href="/group-assignments">查看全部（{{ summary.groups_total or 0 }}）</a>
+            </div>
+        </header>
+
+        {% if error_msg %}
+        <div class="ant-alert ant-alert-error ant-mb-4" role="alert">
+            <div class="ant-alert-content">{{ error_msg }}</div>
+        </div>
+        {% endif %}
+
+        <section class="ga-kpis" aria-label="客户群归属汇总">
+            <a class="ga-kpi{{ ' is-active' if not status }}" href="/group-assignments">
+                <span class="ga-kpi-lbl">全部客户群</span>
+                <span class="ga-kpi-val">{{ summary.groups_total or 0 }}</span>
+            </a>
+            <a class="ga-kpi is-ok{{ ' is-active' if status == 'assigned' }}" href="/group-assignments?status=assigned">
+                <span class="ga-kpi-lbl">已归属门店</span>
+                <span class="ga-kpi-val">{{ summary.groups_assigned or 0 }}</span>
+            </a>
+            <a class="ga-kpi is-warn{{ ' is-active' if status == 'pending' }}" href="/group-assignments?status=pending">
+                <span class="ga-kpi-lbl">待人工分配</span>
+                <span class="ga-kpi-val">{{ summary.groups_pending or 0 }}</span>
+            </a>
+            <a class="ga-kpi{{ ' is-active' if status == 'non_store' }}" href="/group-assignments?status=non_store">
+                <span class="ga-kpi-lbl">非门店</span>
+                <span class="ga-kpi-val">{{ summary.groups_non_store or 0 }}</span>
+            </a>
+        </section>
+
+        <div class="ga-filter-card">
+            <form method="get" action="/group-assignments" class="ga-filter-row">
+                {% if raw_store %}<input type="hidden" name="raw_store" value="{{ raw_store }}">{% endif %}
+                <div class="ga-field">
+                    <label for="ga-status">归属状态</label>
+                    <select id="ga-status" name="status" class="ant-select">
+                        <option value="">全部状态</option>
+                        <option value="pending" {{ 'selected' if status == 'pending' }}>待人工分配</option>
+                        <option value="assigned" {{ 'selected' if status == 'assigned' }}>已归属</option>
+                        <option value="non_store" {{ 'selected' if status == 'non_store' }}>非门店</option>
+                    </select>
+                </div>
+                <div class="ga-field">
+                    <label for="ga-region">售后区域</label>
+                    <select id="ga-region" name="region" class="ant-select">
+                        <option value="">全部区域</option>
+                        {% for r in standard_regions %}
+                        <option value="{{ r }}" {{ 'selected' if region == r }}>{{ r }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="ga-field ga-field-store">
+                    <label for="ga-store">归属门店</label>
+                    <select id="ga-store" name="store_code" class="ant-select">
+                        <option value="">全部门店</option>
+                        {% for st in active_stores %}
+                        <option value="{{ st.code }}" {{ 'selected' if store_code == st.code }}>{{ st.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="ga-field">
+                    <label for="ga-robot">机器人状态</label>
+                    <select id="ga-robot" name="robot" class="ant-select">
+                        <option value="all" {{ 'selected' if robot == 'all' }}>全部群</option>
+                        <option value="1" {{ 'selected' if robot == '1' }}>已拉机器人</option>
+                        <option value="0" {{ 'selected' if robot == '0' }}>未拉机器人</option>
+                    </select>
+                </div>
+                <div class="ga-field ga-field-grow">
+                    <label for="ga-q">搜索</label>
+                    <input id="ga-q" type="search" name="q" class="ant-input" value="{{ q }}" placeholder="群名、车架号或门店名称" autocomplete="off">
+                </div>
+                <div class="ga-filter-actions">
+                    <button type="submit" class="ant-btn ant-btn-primary"><svg class="ai" aria-hidden="true"><use href="#i-search"/></svg>筛选</button>
+                    <a href="/group-assignments" class="ant-btn">重置</a>
+                </div>
+            </form>
+            {% if raw_store %}
+            <div class="ga-raw-chip">原登记门店筛选：{{ raw_store }} <a href="/group-assignments">清除</a></div>
+            {% endif %}
+        </div>
+
+        {% if can_edit %}
+        <form id="batch-form" method="post" action="/group-assignments/batch-assign">
+            <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+            <div id="batch-bar" class="ga-batch-bar" hidden>
+                <strong>已选 <span id="batch-count">0</span> 个客户群</strong>
+                <div class="ga-combo ga-combo-batch" data-ga-combo data-mapped-status="assigned" data-pending-label="置回待分配" data-non-store-label="非门店">
+                    <input type="hidden" name="target_code" value="">
+                    <input type="hidden" id="batch-status" name="status" value="assigned">
+                    <input type="text" class="ant-input ga-combo-input" value="" placeholder="搜索目标门店 / 编码 / 城市…" autocomplete="off" aria-label="批量选择目标门店">
+                    <span class="ga-combo-tools">
+                        <button type="button" class="ga-combo-clear" aria-label="清空选择" tabindex="-1"><svg class="ai" aria-hidden="true"><use href="#i-close"/></svg></button>
+                        <span class="ga-combo-arrow" aria-hidden="true"><svg class="ai" aria-hidden="true"><use href="#i-caret-down"/></svg></span>
+                    </span>
+                </div>
+                <input type="text" name="note" class="ant-input ga-batch-note" placeholder="备注（可选）" maxlength="200">
+                <button type="submit" class="ant-btn ant-btn-primary"><span data-btn-label>确认批量指派</span></button>
+            </div>
+        </form>
+        {% endif %}
+
+        <div class="ant-card ant-card-table">
+            <div class="ant-card-head">
+                <div class="ant-card-head-left">
+                    <h2 class="ant-card-title">客户群归属明细（共 {{ data.total }} 个，第 {{ data.page }} / {{ total_pages }} 页）</h2>
+                </div>
+            </div>
+            <div class="ant-table-wrap">
+                <table class="ant-table" data-ds-primary>
+                    <thead>
+                        <tr>
+                            {% if can_edit %}<th class="ga-col-chk"><label class="ant-check-hit"><input type="checkbox" id="chk-all" aria-label="全选当前页"></label></th>{% endif %}
+                            <th data-card-title>客户群名称</th>
+                            <th>原登记门店</th>
+                            <th>关联车辆</th>
+                            <th>最终归属门店</th>
+                            {% if can_edit %}<th>单条调整</th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for g in data.rows %}
+                        {% set cands = (g.evidence or {}).get('candidates') or [] %}
+                        {% set cand_items = [] %}{% for c in cands[:4] %}{% if c.code %}{% set _ = cand_items.append({'code': c.code}) %}{% endif %}{% endfor %}
+                        <tr>
+                            {% if can_edit %}
+                            <td class="ga-col-chk"><label class="ant-check-hit"><input type="checkbox" class="grp-chk" name="room_ids" form="batch-form" value="{{ g.room_id }}" aria-label="选择 {{ g.group_name or '未命名客户群' }}"></label></td>
+                            {% endif %}
+                            <td class="ga-wrap">
+                                <strong>{{ g.group_name or '未命名客户群' }}</strong>
+                                <div class="ga-sub">
+                                    {% if g.in_robot %}<span class="ant-tag ant-tag-processing">机器人</span>{% endif %}
+                                    {% if g.owner_name %}<span>群主：{{ g.owner_name }}</span>{% endif %}
+                                    {% if g.member_count %}<span class="ga-mono">{{ g.member_count }}人</span>{% endif %}
+                                </div>
+                            </td>
+                            <td class="ga-wrap">
+                                {{ g.raw_store or '（空）' }}
+                                {% if g.owner_dept %}<div class="ga-sub">{{ g.owner_dept }}</div>{% endif %}
+                            </td>
+                            <td class="ga-wrap">
+                                {% if g.linked_vins %}
+                                    <div class="ga-mono">{{ g.linked_vins[0].vin[:6] }}…{{ g.linked_vins[0].vin[-4:] }}{% if g.linked_vins|length > 1 %} (+{{ g.linked_vins|length - 1 }}){% endif %}</div>
+                                    {% if g.series %}<div class="ga-sub">{{ g.series|join(' / ') }}</div>{% endif %}
+                                {% else %}
+                                    <span class="ga-sub ga-sub-flat">无车辆关联</span>
+                                {% endif %}
+                            </td>
+                            <td class="ga-wrap">
+                                {% if g.target_code %}
+                                    <strong>{{ g.target_name | nobreak_tail }}</strong>
+                                    <div class="ga-sub"><span class="ant-tag ant-tag-geekblue">{{ g.target_region }}</span> <span class="ga-mono">{{ g.target_code }}</span></div>
+                                {% elif g.status == 'non_store' %}
+                                    <span class="ant-tag ant-tag-default">非门店</span>
+                                {% else %}
+                                    <span class="ant-tag ant-tag-warning">待人工分配</span>
+                                {% endif %}
+                            </td>
+                            {% if can_edit %}
+                            <td data-cards-full>
+                                {% set cur_label = (g.target_region ~ ' · ' ~ g.target_name) if g.target_code else ('非门店' if g.status == 'non_store' else '') %}
+                                {% set cur_val = g.target_code if g.target_code else ('__non_store__' if g.status == 'non_store' else '') %}
+                                <form method="post" action="/group-assignments/assign" class="ga-inline-assign">
+                                    <input type="hidden" name="room_id" value="{{ g.room_id }}">
+                                    <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+                                    <div class="ga-combo" data-ga-combo data-mapped-status="assigned" data-pending-label="保持待分配" data-non-store-label="非门店" data-candidates='{{ cand_items|tojson }}'>
+                                        <input type="hidden" name="target_code" value="{{ cur_val }}">
+                                        <input type="hidden" name="status" value="{{ g.status }}">
+                                        <input type="text" class="ant-input ga-combo-input" value="{{ cur_label }}" placeholder="搜索目标门店 / 编码 / 城市…" autocomplete="off" aria-label="指派客户群门店">
+                                        <span class="ga-combo-tools">
+                                            <button type="button" class="ga-combo-clear" aria-label="清空选择" tabindex="-1"><svg class="ai" aria-hidden="true"><use href="#i-close"/></svg></button>
+                                            <span class="ga-combo-arrow" aria-hidden="true"><svg class="ai" aria-hidden="true"><use href="#i-caret-down"/></svg></span>
+                                        </span>
+                                    </div>
+                                    <button type="submit" class="ant-btn ant-btn-primary"><span data-btn-label>保存</span></button>
+                                </form>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="{{ 6 if can_edit else 4 }}" class="ga-empty-cell">暂无匹配客户群</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if total_pages > 1 %}
+            <div class="ga-pager">
+                <span>共 {{ data.total }} 条 · 第 {{ data.page }} / {{ total_pages }} 页</span>
+                <div class="ga-pager-btns">
+                    {% if data.page > 1 %}
+                    <a class="ant-btn ant-btn-sm" data-ds-link="off" href="/group-assignments?{{ qs_base }}{{ '&' if qs_base }}page={{ data.page - 1 }}"><svg class="ai" aria-hidden="true"><use href="#i-left"/></svg>上一页</a>
+                    {% endif %}
+                    {% if data.page < total_pages %}
+                    <a class="ant-btn ant-btn-sm" data-ds-link="off" href="/group-assignments?{{ qs_base }}{{ '&' if qs_base }}page={{ data.page + 1 }}">下一页<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if can_edit %}
+    <div id="ga-combo-portal" class="ga-combo-portal" role="listbox" hidden></div>
+    <script id="ga-active-stores-json" type="application/json">{{ active_stores|tojson }}</script>
+    {% endif %}
+
+    {% include '_footer.html' %}
+    <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=2"></script>
+    <script src="{{ url_for('static', filename='js/group-assignments.js') }}?v=1"></script>
+    <script>{{ ds_cards()|safe }}</script>
+</body>
+</html>

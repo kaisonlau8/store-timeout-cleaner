@@ -1,0 +1,410 @@
+/* 客户群归属页面：KPI 概览卡、筛选区、批量指派条与可搜索门店下拉（BoardUI） */
+.ga-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.ga-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px 18px;
+    background: var(--ant-color-bg-container, #fff);
+    border: 1px solid var(--ant-color-split, #ebebeb);
+    border-radius: var(--radius-2xl, 16px);
+    text-decoration: none;
+    color: var(--color-text-primary, #0a0a0a);
+    transition: border-color 160ms ease, background-color 160ms ease;
+}
+.ga-kpi:hover {
+    border-color: var(--color-border-button-hover, #d4d4d4);
+    text-decoration: none;
+}
+.ga-kpi.is-active {
+    border-color: var(--color-status-blue-background, #93c5fd);
+    background: var(--color-pill-tab-blue-selected-background, #eff6ff);
+}
+.ga-kpi-lbl {
+    font: var(--type-body-2);
+    color: var(--color-text-secondary, #737373);
+}
+.ga-kpi-val {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-primary, #0a0a0a);
+}
+.ga-kpi.is-warn .ga-kpi-val {
+    color: var(--color-status-yellow-text, #a16207);
+}
+.ga-kpi.is-ok .ga-kpi-val {
+    color: var(--color-button-ghost-foreground, #1447e6);
+}
+@media (max-width: 860px) {
+    .ga-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.ga-filter-card {
+    background: var(--ant-color-bg-container, #fff);
+    border: 1px solid var(--ant-color-split, #ebebeb);
+    border-radius: var(--radius-2xl, 16px);
+    padding: 16px 20px;
+    margin-bottom: 16px;
+}
+.ga-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+}
+.ga-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 140px;
+}
+.ga-field label {
+    font: var(--type-caption-1-semibold);
+    color: var(--color-text-secondary, #737373);
+}
+.ga-field-store {
+    min-width: 210px;
+    flex: 0 1 230px;
+}
+.ga-field-grow {
+    flex: 1 1 200px;
+    min-width: 180px;
+}
+.ga-filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.ga-raw-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 4px 10px;
+    border-radius: var(--radius-full, 999px);
+    background: var(--color-badge-neutral-background, #f5f5f5);
+    font: var(--type-caption-1);
+    color: var(--color-text-secondary, #525252);
+}
+.ga-raw-chip a {
+    color: var(--color-button-ghost-foreground, #1447e6);
+    text-decoration: none;
+}
+
+.ga-batch-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    background: var(--color-pill-tab-blue-selected-background, #eff6ff);
+    border: 1px solid var(--color-status-blue-background, #bfdbfe);
+    border-radius: var(--radius-xl, 12px);
+}
+.ga-batch-bar[hidden] {
+    display: none;
+}
+.ga-batch-note {
+    width: 190px;
+    flex: 0 1 190px;
+}
+
+.ga-col-chk {
+    width: 48px;
+    text-align: center !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+}
+.ga-col-chk > .ant-check-hit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    min-width: 32px;
+    min-height: 28px;
+    gap: 0;
+    cursor: pointer;
+}
+.ga-col-chk input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    flex: none;
+    accent-color: var(--ant-primary);
+    cursor: pointer;
+    vertical-align: middle;
+}
+.ga-wrap {
+    white-space: normal;
+    word-break: break-word;
+}
+.ga-sub {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+    font: var(--type-caption-1);
+    color: var(--color-text-secondary, #737373);
+}
+.ga-sub-flat {
+    margin-top: 0;
+}
+.ga-mono {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-variant-numeric: tabular-nums;
+}
+.ga-empty-cell {
+    text-align: center !important;
+    padding: 32px 16px !important;
+    color: var(--color-text-secondary, #737373);
+}
+
+/* 行内指派表单 + 可搜索门店选择框（BoardUI 36px 垂直居中 + 22x22 线性箭头） */
+.ga-inline-assign {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+}
+.ga-combo {
+    position: relative;
+    min-width: 224px;
+    width: 256px;
+    flex: 0 1 256px;
+}
+.ga-combo-batch {
+    min-width: 264px;
+    width: 296px;
+    flex: 0 1 296px;
+}
+.ga-combo-input {
+    width: 100%;
+    height: var(--ant-control-height, 36px);
+    padding: 7px 38px 7px 12px !important;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.ga-combo.has-clear .ga-combo-input {
+    padding-right: 64px !important;
+}
+.ga-combo-input:focus {
+    cursor: text;
+}
+.ga-combo-tools {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    pointer-events: none;
+}
+.ga-combo-clear {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-full, 999px);
+    background: transparent;
+    color: var(--color-text-tertiary, #a3a3a3);
+    cursor: pointer;
+}
+.ga-combo-clear .ai {
+    width: 12px;
+    height: 12px;
+}
+.ga-combo-clear:hover {
+    background: var(--color-neutral-200, #e5e5e5);
+    color: var(--color-text-primary, #0a0a0a);
+}
+.ga-combo-clear[hidden] {
+    display: none;
+}
+.ga-combo-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: #f5f5f5;
+    border: 1px solid #e8e8e8;
+    color: #525252;
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.ga-combo-arrow .ai {
+    width: 16px;
+    height: 16px;
+    transition: transform 180ms var(--ds-motion-ease, cubic-bezier(.23, 1, .32, 1));
+}
+@media (hover: hover) {
+    .ga-combo:hover .ga-combo-arrow {
+        background: #eff6ff;
+        border-color: #bedbff;
+        color: #155dfb;
+    }
+}
+.ga-combo.is-open .ga-combo-arrow {
+    background: #eff6ff;
+    border-color: #bedbff;
+    color: #155dfb;
+}
+.ga-combo.is-open .ga-combo-arrow .ai {
+    transform: rotate(180deg);
+}
+
+/* 悬浮于 body 的搜索下拉面板（不被 overflow-x 表格裁切） */
+.ga-combo-portal {
+    position: fixed;
+    z-index: 1250;
+    background: var(--color-background-primary-default, #fff);
+    border: 1px solid var(--color-neutral-300, #d4d4d4);
+    border-radius: var(--radius-xl, 12px);
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+.ga-combo-portal[hidden] {
+    display: none;
+}
+.ga-combo-list {
+    max-height: 290px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 8px;
+}
+.ga-combo-group {
+    padding: 8px 12px 4px;
+    font: var(--type-caption-1-semibold);
+    color: var(--color-text-tertiary, #a3a3a3);
+    user-select: none;
+}
+.ga-combo-opt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    text-align: left;
+    border: 0;
+    background: transparent;
+    padding: 8px 12px;
+    border-radius: var(--radius-lg, 8px);
+    cursor: pointer;
+    font: var(--type-body-2);
+    color: var(--color-text-primary, #0a0a0a);
+    line-height: 1.35;
+    transition: background-color 120ms ease;
+}
+.ga-combo-opt:hover,
+.ga-combo-opt.is-active {
+    background: var(--color-pill-tab-blue-selected-background, #eff6ff);
+    color: var(--color-accent-700, #1447e6);
+}
+.ga-combo-opt.is-selected {
+    font-weight: 600;
+    background: var(--color-accent-50, #eff6ff);
+}
+.ga-combo-opt-main {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ga-combo-opt-meta {
+    flex: none;
+    font-size: 11.5px;
+    color: var(--color-text-secondary, #737373);
+    font-family: var(--font-mono, ui-monospace, monospace);
+}
+.ga-combo-opt.is-special {
+    color: var(--color-text-secondary, #737373);
+}
+.ga-combo-empty {
+    padding: 16px 14px;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--color-text-secondary, #737373);
+}
+.ga-combo-foot {
+    padding: 8px 14px;
+    border-top: 1px solid var(--ant-color-split, #ebebeb);
+    background: var(--color-neutral-50, #fafafa);
+    font-size: 11.5px;
+    color: var(--color-text-secondary, #737373);
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.ga-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 20px;
+    border-top: 1px solid var(--ant-color-split, #ebebeb);
+    font: var(--type-body-2);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-secondary, #737373);
+}
+.ga-pager-btns {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+@media (max-width: 960px) {
+    .ga-inline-assign {
+        flex-wrap: wrap;
+    }
+    .ga-combo,
+    .ga-combo-batch {
+        width: 100%;
+        min-width: 0;
+        flex: 1 1 100%;
+    }
+}
+@media (max-width: 768px) {
+    .ga-combo-input {
+        height: var(--ant-control-height-mobile, 44px);
+        min-height: var(--ant-control-height-mobile, 44px);
+        padding: 10px 42px 10px 14px !important;
+        line-height: 22px;
+    }
+    .ga-combo.has-clear .ga-combo-input {
+        padding-right: 68px !important;
+    }
+    .ga-combo-tools {
+        right: 9px;
+    }
+    .ga-combo-arrow {
+        width: 24px;
+        height: 24px;
+    }
+}

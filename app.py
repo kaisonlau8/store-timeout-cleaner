@@ -78,6 +78,12 @@ app.jinja_env.globals["theater_href"] = theater_href
 
 # --- m-hero SSO (Casdoor): inert unless MHERO_AUTH[_CLEANER]=audit|on is set (see docs/SSO_CASDOOR.md) ---
 from mhero_auth.flask_adapter import init_app as _mhero_auth_init
+SUPERVISOR_WRITE_PATHS = [
+    "/group-assignments/assign",
+    "/group-assignments/batch-assign",
+    "/api/group-assignments/assign",
+    "/api/group-assignments/batch-assign",
+]
 _mhero_auth_init(
     app,
     "cleaner",
@@ -85,6 +91,7 @@ _mhero_auth_init(
     public_paths=["/api/internal/groups-refresh"],
     public_get_paths=["/static/brand/*"],
     admin_paths=["/admin/*", "/api/admin/*"],
+    supervisor_write_paths=SUPERVISOR_WRITE_PATHS,
     userbar=True,
 )
 install_date_ranges(app)
@@ -386,6 +393,23 @@ def _actor() -> str:
         getattr(s, "display", "") or getattr(s, "dn", "") or getattr(s, "name", "") or "admin"
     ) if s else "admin"
     return _national_recipients_store.resolve_name(raw)
+
+
+def _actor_role() -> str:
+    from flask import g
+    s = getattr(g, "mhero_session", None)
+    if s is not None:
+        return "admin" if bool(getattr(s, "ga", False)) else (getattr(s, "role", "") or "user")
+    return "admin"
+
+
+def _can_edit_group_assignments() -> bool:
+    from flask import g
+    s = getattr(g, "mhero_session", None)
+    if s is not None:
+        return getattr(s, "role", "") in ("admin", "supervisor") or bool(getattr(s, "ga", False))
+    mode = os.environ.get("MHERO_AUTH_CLEANER", os.environ.get("MHERO_AUTH", "off")).strip().lower()
+    return mode in ("", "0", "off", "false")
 
 
 @app.context_processor
@@ -1214,6 +1238,210 @@ def groups_page():
     return render_template("groups.html")
 
 
+def _normalize_group_assign_fields(target_code_raw, status_raw):
+    tc = str(target_code_raw or "").strip()
+    status = str(status_raw or "assigned").strip() or "assigned"
+    if tc == "__non_store__" or status == "non_store":
+        return "", "non_store"
+    if status == "pending" or not tc:
+        return "", "pending"
+    return tc, "assigned"
+
+
+def _safe_group_assignments_next(raw_next: str | None) -> str:
+    nxt = str(raw_next or "").strip()
+    if nxt.startswith("/group-assignments") and not nxt.startswith("//"):
+        return nxt
+    return "/group-assignments"
+
+
+@app.route("/group-assignments")
+def group_assignments_page():
+    status = (request.args.get("status") or "").strip()
+    if status not in ("", "pending", "assigned", "non_store"):
+        status = ""
+    region = (request.args.get("region") or "").strip()
+    store_code = (request.args.get("store_code") or "").strip()
+    raw_store = (request.args.get("raw_store") or "").strip()
+    robot = (request.args.get("robot") or "all").strip()
+    if robot not in ("all", "1", "0"):
+        robot = "all"
+    q = (request.args.get("q") or "").strip()
+    try:
+        page = max(1, int(request.args.get("page") or 1))
+    except ValueError:
+        page = 1
+    try:
+        size = max(1, min(200, int(request.args.get("size") or 50)))
+    except ValueError:
+        size = 50
+
+    error_msg = ""
+    try:
+        data = groups_client.fetch_group_assignments(
+            status=status,
+            region=region,
+            store_code=store_code,
+            raw_store=raw_store,
+            robot=robot,
+            q=q,
+            page=page,
+            size=size,
+        )
+    except groups_client.GroupsApiError as exc:
+        error_msg = str(exc)
+        snap = groups_client.load_snapshot()
+        data = {
+            "total": 0,
+            "page": page,
+            "size": size,
+            "rows": [],
+            "summary": {"groups_total": 0, "groups_assigned": 0, "groups_pending": 0, "groups_non_store": 0},
+            "stores": [s for s in (snap.get("stores") or []) if isinstance(s, dict)],
+            "regions": list(groups_client.STANDARD_REGIONS),
+        }
+
+    total = int(data.get("total") or 0)
+    eff_size = max(1, int(data.get("size") or size))
+    total_pages = max(1, (total + eff_size - 1) // eff_size)
+    qs_pairs = []
+    if status:
+        qs_pairs.append(("status", status))
+    if region:
+        qs_pairs.append(("region", region))
+    if store_code:
+        qs_pairs.append(("store_code", store_code))
+    if raw_store:
+        qs_pairs.append(("raw_store", raw_store))
+    if robot != "all":
+        qs_pairs.append(("robot", robot))
+    if q:
+        qs_pairs.append(("q", q))
+    qs_base = urlencode(qs_pairs)
+
+    return render_template(
+        "group_assignments.html",
+        nav_active="group_assignments",
+        data=data,
+        summary=data["summary"],
+        active_stores=data["stores"],
+        standard_regions=data["regions"],
+        status=status,
+        region=region,
+        store_code=store_code,
+        raw_store=raw_store,
+        robot=robot,
+        q=q,
+        total_pages=total_pages,
+        qs_base=qs_base,
+        can_edit=_can_edit_group_assignments(),
+        error_msg=error_msg,
+    )
+
+
+@app.post("/group-assignments/assign")
+@app.post("/api/group-assignments/assign")
+def group_assignments_assign():
+    want_json = request.path.startswith("/api/") or request.is_json
+    if not _can_edit_group_assignments():
+        if want_json:
+            return jsonify({"ok": False, "error": "当前账号无权调整客户群归属"}), 403
+        abort(403)
+    if request.is_json:
+        body = request.get_json(silent=True) or {}
+        room_id = str(body.get("room_id") or "").strip()
+        target_code, status = _normalize_group_assign_fields(body.get("target_code"), body.get("status"))
+        note = str(body.get("note") or "").strip()[:200]
+        next_url = _safe_group_assignments_next(body.get("next"))
+    else:
+        room_id = (request.form.get("room_id") or "").strip()
+        target_code, status = _normalize_group_assign_fields(
+            request.form.get("target_code"), request.form.get("status")
+        )
+        note = (request.form.get("note") or "").strip()[:200]
+        next_url = _safe_group_assignments_next(request.form.get("next"))
+
+    if not room_id:
+        if want_json:
+            return jsonify({"ok": False, "error": "缺少客户群标识"}), 400
+        return redirect(next_url, code=303)
+
+    try:
+        res = groups_client.assign_group_remote(
+            room_id,
+            target_code=target_code,
+            status=status,
+            note=note,
+            actor=_actor(),
+            actor_role=_actor_role(),
+        )
+    except groups_client.GroupsApiError as exc:
+        if want_json:
+            return jsonify({"ok": False, "error": str(exc)}), exc.status_code
+        return redirect(next_url, code=303)
+
+    try:
+        maybe_refresh_from_groups_export(min_interval=0.0, async_run=False, force=True)
+    except Exception:
+        logging.exception("客户群归属变更后同步本地库失败")
+
+    if want_json:
+        return jsonify({"ok": True, "group": res.get("group")})
+    return redirect(next_url, code=303)
+
+
+@app.post("/group-assignments/batch-assign")
+@app.post("/api/group-assignments/batch-assign")
+def group_assignments_batch_assign():
+    want_json = request.path.startswith("/api/") or request.is_json
+    if not _can_edit_group_assignments():
+        if want_json:
+            return jsonify({"ok": False, "error": "当前账号无权批量调整客户群归属"}), 403
+        abort(403)
+    if request.is_json:
+        body = request.get_json(silent=True) or {}
+        raw_ids = body.get("room_ids") or []
+        room_ids = [str(x or "").strip() for x in (raw_ids if isinstance(raw_ids, list) else []) if str(x or "").strip()]
+        target_code, status = _normalize_group_assign_fields(body.get("target_code"), body.get("status"))
+        note = str(body.get("note") or "").strip()[:200]
+        next_url = _safe_group_assignments_next(body.get("next"))
+    else:
+        room_ids = [str(x or "").strip() for x in request.form.getlist("room_ids") if str(x or "").strip()]
+        target_code, status = _normalize_group_assign_fields(
+            request.form.get("target_code"), request.form.get("status")
+        )
+        note = (request.form.get("note") or "").strip()[:200]
+        next_url = _safe_group_assignments_next(request.form.get("next"))
+
+    if not room_ids:
+        if want_json:
+            return jsonify({"ok": False, "error": "请先选择至少一个客户群"}), 400
+        return redirect(next_url, code=303)
+
+    try:
+        res = groups_client.batch_assign_groups_remote(
+            room_ids,
+            target_code=target_code,
+            status=status,
+            note=note,
+            actor=_actor(),
+            actor_role=_actor_role(),
+        )
+    except groups_client.GroupsApiError as exc:
+        if want_json:
+            return jsonify({"ok": False, "error": str(exc)}), exc.status_code
+        return redirect(next_url, code=303)
+
+    try:
+        maybe_refresh_from_groups_export(min_interval=0.0, async_run=False, force=True)
+    except Exception:
+        logging.exception("客户群批量归属变更后同步本地库失败")
+
+    if want_json:
+        return jsonify({"ok": True, "updated": int(res.get("updated") or len(room_ids))})
+    return redirect(next_url, code=303)
+
+
 def _group_list_payload(*, paginate=True):
     page, size = 1, None
     if paginate:
@@ -1479,7 +1707,7 @@ def api_national_recipients_delete(rid):
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="门店超时提醒机器人统计控制台")
+    parser = argparse.ArgumentParser(description="企业微信管理控制台")
     parser.add_argument("--port", type=int, default=5001, help="监听端口（默认 5001）")
     args = parser.parse_args()
     app.run(host="0.0.0.0", port=args.port, debug=True)

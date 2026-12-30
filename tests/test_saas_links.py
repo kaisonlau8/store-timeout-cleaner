@@ -587,11 +587,13 @@ console.log('ok');
 
 def test_static_asset_cache_versions_are_consistent():
     expected = {
-        "style.css": "13",
+        "style.css": "14",
         "antd-feedback.css": "3",
         "range-picker.css": "4",
         "range-picker.js": "2",
         "admin-rules.css": "10",
+        "group-assignments.css": "1",
+        "group-assignments.js": "1",
         "stc-detail.css": "7",
         "stc-detail.js": "9",
         "groups.js": "10",
