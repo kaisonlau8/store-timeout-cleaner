@@ -371,10 +371,6 @@ def _watch_groups_export():
         maybe_refresh_from_groups_export(min_interval=0.0, async_run=False)
 
 
-if not os.environ.get("PYTEST_CURRENT_TEST"):
-    start_groups_watcher(interval_seconds=3.0)
-
-
 def _is_admin() -> bool:
     from flask import g
     s = getattr(g, "mhero_session", None)
@@ -1702,6 +1698,10 @@ def api_national_recipients_delete(rid):
     if not ok:
         return jsonify({"ok": False, "error": "未找到对应的全国收件人"}), 404
     return jsonify({"ok": True, "items": _national_recipients_store.list_public()})
+
+
+if not os.environ.get("PYTEST_CURRENT_TEST"):
+    start_groups_watcher(interval_seconds=3.0)
 
 
 if __name__ == "__main__":
