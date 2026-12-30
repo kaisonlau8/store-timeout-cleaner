@@ -151,6 +151,7 @@ def clean_database(
     data_json_path: Path | None = None,
     backup_dir: Path | None = None,
     dry_run: bool = False,
+    force_rebuild_data: bool = False,
 ) -> dict[str, Any]:
     if groups_export is not None:
         os.environ["MHERO_GROUPS_EXPORT_PATH"] = str(groups_export)
@@ -181,12 +182,15 @@ def clean_database(
 
         for r in chat_rows:
             rid = str(r["room_id"] or "").strip()
+            old_store = str(r["store"] or "")
+            old_raw_store = str(r["raw_store"] or "")
+            old_region = str(r["theater"] or "")
             raw_store = (
-                str(r["raw_store"] or "").strip()
-                or str(r["store"] or "").strip()
+                old_raw_store.strip()
+                or old_store.strip()
                 or _extract_raw_from_dept(r["owner_dept"])
             )
-            c_store, c_region = groups_client.resolve_group(rid, raw_store, r["theater"])
+            c_store, c_region = groups_client.resolve_group(rid, raw_store, old_region)
             new_store = c_store or ""
             new_region = c_region or ""
             cleaned_by_room[rid] = (new_store, new_region)
@@ -197,7 +201,8 @@ def clean_database(
                 chat_unassigned += 1
             if new_region:
                 regions_after.add(new_region)
-            chat_updates.append((new_store, raw_store, new_region, rid))
+            if new_store != old_store or raw_store != old_raw_store or new_region != old_region:
+                chat_updates.append((new_store, raw_store, new_region, rid))
 
         event_rows = list(
             conn.execute("SELECT msg_id, rule_id, room_id, store, theater FROM timeout_event")
@@ -219,23 +224,35 @@ def clean_database(
             if new_store != (r["store"] or "") or new_region != (r["theater"] or ""):
                 event_updates.append((new_store, new_region, r["msg_id"], r["rule_id"]))
 
+        data_rebuilt = False
         if not dry_run:
-            with conn:
-                conn.executemany(
-                    "UPDATE chat_store SET store = ?, raw_store = ?, theater = ? WHERE room_id = ?",
-                    chat_updates,
-                )
-                if event_updates:
-                    conn.executemany(
-                        "UPDATE timeout_event SET store = ?, theater = ? WHERE msg_id = ? AND rule_id = ?",
-                        event_updates,
-                    )
+            if chat_updates or event_updates:
+                with conn:
+                    if chat_updates:
+                        conn.executemany(
+                            "UPDATE chat_store SET store = ?, raw_store = ?, theater = ? WHERE room_id = ?",
+                            chat_updates,
+                        )
+                    if event_updates:
+                        conn.executemany(
+                            "UPDATE timeout_event SET store = ?, theater = ? WHERE msg_id = ? AND rule_id = ?",
+                            event_updates,
+                        )
             if data_json_path is not None:
-                rebuild_data_json(conn, data_json_path)
+                need_rebuild = force_rebuild_data or bool(chat_updates) or not data_json_path.is_file()
+                if not need_rebuild and groups_export is not None:
+                    try:
+                        need_rebuild = data_json_path.stat().st_mtime_ns < groups_export.stat().st_mtime_ns
+                    except OSError:
+                        need_rebuild = True
+                if need_rebuild:
+                    rebuild_data_json(conn, data_json_path)
+                    data_rebuilt = True
 
         return {
             "dry_run": dry_run,
             "chat_total": len(chat_rows),
+            "chat_updated": len(chat_updates),
             "chat_assigned": chat_assigned,
             "chat_unassigned": chat_unassigned,
             "distinct_stores_after": len(stores_after),
@@ -244,6 +261,7 @@ def clean_database(
             "events_updated": len(event_updates),
             "events_assigned": ev_assigned,
             "events_unassigned": ev_unassigned,
+            "data_rebuilt": data_rebuilt,
         }
     finally:
         conn.close()

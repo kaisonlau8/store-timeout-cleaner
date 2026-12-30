@@ -16,6 +16,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font
 
 from feishu_client import send_chat_card, send_chat_text
+import groups_client
 from weekly_report_state import atomic_write, load_state, report_lock, save_state
 
 logger = logging.getLogger(__name__)
@@ -423,9 +424,11 @@ def _load_inputs(db_path, chat_store_json, metrics_path, timeout_summary_json):
                 has_rule = conn.execute(
                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name='timeout_rule'"
                 ).fetchone()
+                room_col = "e.room_id" if "room_id" in event_cols else "'' AS room_id"
+                room_col_plain = "room_id" if "room_id" in event_cols else "'' AS room_id"
                 if has_rule:
                     events = [dict(row) for row in conn.execute(
-                        f"SELECT e.created_at, {store_col}, e.theater, e.exclude_reason, e.rule_id, "
+                        f"SELECT e.created_at, {room_col}, {store_col}, e.theater, e.exclude_reason, e.rule_id, "
                         "r.rule_name, r.chat_time_out FROM timeout_event e "
                         "JOIN timeout_rule r ON r.rule_id = e.rule_id "
                         "WHERE r.chat_time_out >= ?",
@@ -434,13 +437,35 @@ def _load_inputs(db_path, chat_store_json, metrics_path, timeout_summary_json):
                 else:
                     # 无规则表时要求事件自带分钟字段，由 build 阶段过滤。
                     events = [dict(row) for row in conn.execute(
-                        f"SELECT created_at, {store_col_plain}, theater, exclude_reason, "
+                        f"SELECT created_at, {room_col_plain}, {store_col_plain}, theater, exclude_reason, "
                         "NULL AS rule_id, NULL AS rule_name, NULL AS chat_time_out FROM timeout_event"
                     )]
     if isinstance(rows, dict):
         rows = rows.get("chat_store")
     if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
         raise ValueError("chat_store 快照必须是对象列表或包含 chat_store 列表的对象")
+    # 实时库模式下若统一分群快照可用，用最新门店/区域归属覆盖内存视图，防止陈旧周报。
+    if chat_store_json is None and groups_client.is_available():
+        resolved_by_room: dict[str, tuple[str, str]] = {}
+        for row in rows:
+            rid = str(row.get("room_id") or "").strip()
+            raw_store = str(row.get("raw_store") or "").strip() or str(row.get("store") or "").strip()
+            c_store, c_region = groups_client.resolve_group(rid, raw_store, row.get("theater"))
+            new_store = c_store or ""
+            new_region = c_region or ""
+            row["store"] = new_store
+            row["theater"] = new_region
+            if rid:
+                resolved_by_room[rid] = (new_store, new_region)
+        if events:
+            for ev in events:
+                rid = str(ev.get("room_id") or "").strip()
+                if rid and rid in resolved_by_room:
+                    ev["store"], ev["theater"] = resolved_by_room[rid]
+                else:
+                    c_store, c_region = groups_client.resolve_group(rid, ev.get("store"), ev.get("theater"))
+                    ev["store"] = c_store or ""
+                    ev["theater"] = c_region or ""
     # JSONL 损坏则拒绝生成，不能悄悄少算失败/增量。
     metrics = []
     with Path(metrics_path).expanduser().open(encoding="utf-8") as fh:

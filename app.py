@@ -1,5 +1,6 @@
 import csv
 import fcntl
+import hmac
 import io
 import json
 import logging
@@ -77,7 +78,15 @@ app.jinja_env.globals["theater_href"] = theater_href
 
 # --- m-hero SSO (Casdoor): inert unless MHERO_AUTH[_CLEANER]=audit|on is set (see docs/SSO_CASDOOR.md) ---
 from mhero_auth.flask_adapter import init_app as _mhero_auth_init
-_mhero_auth_init(app, "cleaner", default_mode="off", public_get_paths=["/static/brand/*"], admin_paths=["/admin/*", "/api/admin/*"], userbar=True)
+_mhero_auth_init(
+    app,
+    "cleaner",
+    default_mode="off",
+    public_paths=["/api/internal/groups-refresh"],
+    public_get_paths=["/static/brand/*"],
+    admin_paths=["/admin/*", "/api/admin/*"],
+    userbar=True,
+)
 install_date_ranges(app)
 from weekly_report_web import register_weekly_reports
 register_weekly_reports(app)
@@ -178,16 +187,39 @@ def run_timeout_sync(**kw):
 
 
 _GROUPS_WATCH_LOCK = threading.Lock()
-_GROUPS_WATCH_STATE = {"checked_at": 0.0, "sig": None, "running": False}
+_GROUPS_WATCH_COND = threading.Condition(_GROUPS_WATCH_LOCK)
+_GROUPS_WATCH_STATE = {"checked_at": 0.0, "sig": None, "running": False, "last_result": None}
+_GROUPS_WATCHER_STOP = threading.Event()
+_GROUPS_WATCHER_THREAD: threading.Thread | None = None
 
 
-def maybe_refresh_from_groups_export(*, min_interval: float = 5.0, async_run: bool = True) -> bool:
-    """当 MHERO_GROUPS_EXPORT_PATH 的 store_groups.json 更新时，轻量重算本地门店归属与 data.json。
+def _resolve_groups_export_file():
+    from pathlib import Path as _Path
 
-    仅在显式配置 MHERO_GROUPS_EXPORT_PATH 且目标 timeout.db 存在时启用；按 mtime 节流，不阻塞页面请求。
-    """
+    if os.environ.get("MHERO_GROUPS_DISABLE", "").strip().lower() in ("1", "true", "yes"):
+        return None
     raw = os.environ.get("MHERO_GROUPS_EXPORT_PATH", "").strip()
-    if not raw or os.environ.get("MHERO_GROUPS_DISABLE", "").strip() in ("1", "true", "yes"):
+    if raw:
+        gp = _Path(raw).expanduser()
+        return gp if gp.is_file() else None
+    return groups_client._resolve_export_path()
+
+
+def maybe_refresh_from_groups_export(
+    *,
+    min_interval: float = 0.0,
+    async_run: bool = False,
+    wait_running: bool = True,
+    force: bool = False,
+) -> bool:
+    """当统一分群快照（store_groups.json）更新时，轻量增量重算本地门店归属与 data.json。
+
+    - 通过文件 (mtime_ns, size) 判断变更，无变更时仅为一次微秒级 stat；
+    - 有变更时默认同步完成增量更新（~0.1s），确保首次页面访问即刻看到最新归属，不返回陈旧数据；
+    - 并发请求若命中正在执行的刷新，等待其完成（最多 3 秒）后再继续查询。
+    """
+    gp = _resolve_groups_export_file()
+    if gp is None:
         return False
     db_file = _db_path()
     if not db_file or not os.path.isfile(db_file):
@@ -196,40 +228,51 @@ def maybe_refresh_from_groups_export(*, min_interval: float = 5.0, async_run: bo
     from pathlib import Path as _Path
 
     now_mono = _time.monotonic()
-    with _GROUPS_WATCH_LOCK:
+    with _GROUPS_WATCH_COND:
         if _GROUPS_WATCH_STATE["running"]:
+            if not async_run and wait_running:
+                _GROUPS_WATCH_COND.wait(timeout=3.0)
             return False
-        if min_interval > 0 and (now_mono - float(_GROUPS_WATCH_STATE["checked_at"])) < min_interval:
+        if not force and min_interval > 0 and (now_mono - float(_GROUPS_WATCH_STATE["checked_at"])) < min_interval:
             return False
         _GROUPS_WATCH_STATE["checked_at"] = now_mono
         try:
-            gp = _Path(raw).expanduser()
             st = gp.stat()
             if not gp.is_file():
                 return False
             sig = (str(gp), st.st_mtime_ns, st.st_size)
         except OSError:
             return False
-        if sig == _GROUPS_WATCH_STATE["sig"]:
+        if not force and sig == _GROUPS_WATCH_STATE["sig"]:
             return False
         _GROUPS_WATCH_STATE["running"] = True
 
     def _worker() -> None:
         ok = False
+        result = None
         try:
             lock_fh = _acquire_sync_lock()
             try:
                 from scripts.clean_stores_and_regions import clean_database
 
                 data_p = _Path(DATA_FILE) if DATA_FILE else None
-                clean_database(
+                result = clean_database(
                     _Path(db_file),
                     groups_export=_Path(sig[0]),
                     data_json_path=data_p,
                     backup_dir=None,
                     dry_run=False,
+                    force_rebuild_data=force,
                 )
+                groups_client.load_snapshot(force=True)
                 ok = True
+                if result.get("chat_updated") or result.get("events_updated") or result.get("data_rebuilt"):
+                    logging.info(
+                        "synced attribution from store_groups.json: chat_updated=%s events_updated=%s data_rebuilt=%s",
+                        result.get("chat_updated", 0),
+                        result.get("events_updated", 0),
+                        result.get("data_rebuilt", False),
+                    )
             finally:
                 _release_sync_lock(lock_fh)
         except ScrmError:
@@ -238,10 +281,12 @@ def maybe_refresh_from_groups_export(*, min_interval: float = 5.0, async_run: bo
         except Exception:
             logging.exception("auto refresh from store_groups.json failed")
         finally:
-            with _GROUPS_WATCH_LOCK:
+            with _GROUPS_WATCH_COND:
                 if ok:
                     _GROUPS_WATCH_STATE["sig"] = sig
+                    _GROUPS_WATCH_STATE["last_result"] = result
                 _GROUPS_WATCH_STATE["running"] = False
+                _GROUPS_WATCH_COND.notify_all()
 
     if async_run:
         t = threading.Thread(target=_worker, name="stc-groups-refresh", daemon=True)
@@ -251,10 +296,76 @@ def maybe_refresh_from_groups_export(*, min_interval: float = 5.0, async_run: bo
     return True
 
 
+def start_groups_watcher(*, interval_seconds: float = 3.0) -> bool:
+    """启动轻量后台轮询线程，在无人访问页面时也能自动感知 store_groups.json 变更并同步。"""
+    global _GROUPS_WATCHER_THREAD
+    if os.environ.get("STC_GROUPS_WATCHER_DISABLE", "").strip().lower() in ("1", "true", "yes"):
+        return False
+    if _resolve_groups_export_file() is None:
+        return False
+    with _GROUPS_WATCH_LOCK:
+        if _GROUPS_WATCHER_THREAD is not None and _GROUPS_WATCHER_THREAD.is_alive():
+            return False
+        interval = max(1.0, float(interval_seconds))
+        _GROUPS_WATCHER_STOP.clear()
+
+        def _loop() -> None:
+            while not _GROUPS_WATCHER_STOP.is_set():
+                try:
+                    maybe_refresh_from_groups_export(min_interval=0.0, async_run=False)
+                except Exception:  # noqa: BLE001
+                    logging.exception("background groups export watcher error")
+                _GROUPS_WATCHER_STOP.wait(interval)
+
+        t = threading.Thread(target=_loop, name="stc-groups-watcher", daemon=True)
+        t.start()
+        _GROUPS_WATCHER_THREAD = t
+        return True
+
+
+def stop_groups_watcher() -> None:
+    _GROUPS_WATCHER_STOP.set()
+
+
+def _authorized_internal_groups_refresh() -> bool:
+    s = getattr(g, "mhero_session", None)
+    if s is not None and getattr(s, "role", "") == "admin" and getattr(s, "via", "") in ("session", "oidc", "service-token"):
+        return True
+    remote = (request.remote_addr or "").strip()
+    if remote not in ("127.0.0.1", "::1"):
+        return False
+    expected = os.environ.get("MHERO_GROUPS_TOKEN", "").strip()
+    auth_header = (request.headers.get("Authorization") or "").strip()
+    bearer = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
+    if expected:
+        return bool(bearer) and hmac.compare_digest(bearer, expected)
+    # 未配置共享令牌时仅允许直连本机（拒绝经反代透传的外部请求）
+    if request.headers.get("X-Forwarded-For") or request.headers.get("X-Real-IP") or request.headers.get("CF-Connecting-IP"):
+        return False
+    return True
+
+
+@app.post("/api/internal/groups-refresh")
+def api_internal_groups_refresh():
+    """接收门店与用户分群系统的实时变更推送，立即同步本地归属与统计缓存。"""
+    if not _authorized_internal_groups_refresh():
+        return jsonify({"ok": False, "error": "forbidden"}), 403
+    body = request.get_json(silent=True) or {}
+    force = bool(body.get("force"))
+    refreshed = maybe_refresh_from_groups_export(min_interval=0.0, async_run=False, force=force)
+    with _GROUPS_WATCH_LOCK:
+        last_res = dict(_GROUPS_WATCH_STATE["last_result"]) if isinstance(_GROUPS_WATCH_STATE.get("last_result"), dict) else None
+    return jsonify({"ok": True, "refreshed": refreshed, "result": last_res})
+
+
 @app.before_request
 def _watch_groups_export():
-    if request.method == "GET" and not request.path.startswith(("/static/", "/favicon.ico", "/_auth/")):
-        maybe_refresh_from_groups_export()
+    if request.method == "GET" and not request.path.startswith(("/static/", "/favicon.ico", "/_auth/", "/api/internal/")):
+        maybe_refresh_from_groups_export(min_interval=0.0, async_run=False)
+
+
+if not os.environ.get("PYTEST_CURRENT_TEST"):
+    start_groups_watcher(interval_seconds=3.0)
 
 
 def _is_admin() -> bool:

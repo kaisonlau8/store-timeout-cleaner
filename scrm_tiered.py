@@ -1375,6 +1375,7 @@ def _run_groups_tier(
         new_groups = 0
         renamed = 0
         updated = 0
+        attribution_changed: list[tuple[str, str, str]] = []
         for row in rows:
             room_id = str(row.get("group_id") or "").strip()
             if not room_id:
@@ -1451,9 +1452,20 @@ def _run_groups_tier(
                 ),
             )
             updated += 1
+            if (old.get("store") or "") != desired["store"] or (old.get("theater") or "") != desired["theater"]:
+                attribution_changed.append((desired["store"], desired["theater"], room_id))
             if (old.get("group_name") or "") != group_name:
                 renamed += 1
             existing[room_id] = {**old, **desired}
+
+        events_store_updated = 0
+        if attribution_changed:
+            before_ev = conn.total_changes
+            conn.executemany(
+                "UPDATE timeout_event SET store = ?, theater = ? WHERE room_id = ?",
+                attribution_changed,
+            )
+            events_store_updated = conn.total_changes - before_ev
 
         in_robot_updated = 0
         robot_added = 0
@@ -1500,6 +1512,7 @@ def _run_groups_tier(
             "renamed_groups": renamed,
             "updated_groups": updated,
             "groups_updated": updated,
+            "events_store_updated": events_store_updated,
             "in_robot_updated": in_robot_updated,
             "robot_rooms_added": robot_added,
             "employee_changes": employee_changes,
@@ -1508,6 +1521,20 @@ def _run_groups_tier(
     counts = _timeout_transaction(
         root, write, deadline=deadline, label="groups 层"
     )
+    if counts["new_groups"] or counts["updated_groups"] or counts["in_robot_updated"]:
+        try:
+            from pathlib import Path as _Path
+            from scripts.clean_stores_and_regions import rebuild_data_json
+
+            data_file = _Path(os.environ.get("CLEANER_DATA_FILE") or os.path.join(root, "data.json"))
+            if data_file.parent.is_dir():
+                db_conn = timeout_store.connect(_timeout_db_path(root))
+                try:
+                    rebuild_data_json(db_conn, data_file)
+                finally:
+                    db_conn.close()
+        except Exception as exc:  # noqa: BLE001
+            log.warning("groups 层重建 data.json 失败（不影响入库）: %s", _redact(exc))
     log.info(
         "groups 层完成 new=%s updated=%s renamed=%s in_robot_updated=%s robot_added=%s",
         counts["new_groups"],
