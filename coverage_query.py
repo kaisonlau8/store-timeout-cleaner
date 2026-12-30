@@ -164,12 +164,13 @@ def build_coverage_view(
     segment = (segment or "").strip()
     directory = load_directory(db_path)
     by_name = {row["name"]: row for row in directory}
+    code_by_name = groups_client.canonical_store_codes_by_name()
     store_meta = {
-        row["name"]: {"theater": row.get("theater") or "", "code": row.get("code") or ""}
+        row["name"]: {"theater": row.get("theater") or "", "code": row.get("code") or code_by_name.get(row["name"], "")}
         for row in directory
     }
     for name in collect_store_names(data):
-        store_meta.setdefault(name, {"theater": "", "code": ""})
+        store_meta.setdefault(name, {"theater": "", "code": code_by_name.get(name, "")})
 
     theaters = directory_theaters(db_path)
     if theater and theater not in theaters:
@@ -340,16 +341,43 @@ def theater_coverage(db_path: str, theater: str) -> dict[str, Any]:
     }
 
 
-def coverage_store_href(name: str, theater: str = "", q: str = "") -> str:
-    """以门店名生成稳定地址；首页搜索另存为 back_q，避免影响群名搜索。"""
+def store_page_href(
+    name: str,
+    *,
+    code: str = "",
+    start: str = "",
+    end: str = "",
+    theater: str = "",
+    q: str = "",
+) -> str:
+    """生成企业微信管理单店页站内链接：存在标准门店编码时优先指向 `/stores/<CODE>`，否则兼容回退 `/store/<name>`。"""
     params: dict[str, str] = {}
-    theater = (theater or "").strip()
-    q = (q or "").strip()
-    if theater:
-        params["theater"] = theater
-    if q:
-        params["back_q"] = q
-    return "/store/" + quote(name, safe="") + ("?" + urlencode(params) if params else "")
+    if str(start or "").strip():
+        params["start"] = str(start).strip()
+    if str(end or "").strip():
+        params["end"] = str(end).strip()
+    if str(theater or "").strip():
+        params["theater"] = str(theater).strip()
+    if str(q or "").strip():
+        params["back_q"] = str(q).strip()
+    resolved_code = str(code or "").strip().upper() or groups_client.resolve_store_code(name)
+    qs = ("?" + urlencode(params)) if params else ""
+    if resolved_code:
+        return "/stores/" + quote(resolved_code, safe="") + qs
+    return "/store/" + quote(str(name or "").strip(), safe="") + qs
+
+
+def coverage_store_href(
+    name: str,
+    theater: str = "",
+    q: str = "",
+    *,
+    code: str = "",
+    start: str = "",
+    end: str = "",
+) -> str:
+    """以门店编码（优先）或门店名生成稳定地址；首页搜索另存为 back_q，避免影响群名搜索。"""
+    return store_page_href(name, code=code, start=start, end=end, theater=theater, q=q)
 
 
 def _primary_theater(counts: dict[str, int]) -> str:

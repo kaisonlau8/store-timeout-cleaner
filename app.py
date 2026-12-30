@@ -23,6 +23,7 @@ from coverage_query import (
     directory_theaters,
     load_directory,
     store_coverage_detail,
+    store_page_href,
     theater_coverage,
     theater_href,
 )
@@ -75,6 +76,7 @@ app.jinja_env.globals["ds_css"] = lambda: _ds("antd-lite.css")
 app.jinja_env.globals["ds_sprite"] = lambda: _ds("sprite.svg")
 app.jinja_env.globals["ds_cards"] = lambda: _ds("cards.js")
 app.jinja_env.globals["coverage_store_href"] = coverage_store_href
+app.jinja_env.globals["store_href"] = store_page_href
 app.jinja_env.globals["theater_href"] = theater_href
 
 # --- m-hero SSO (Casdoor): inert unless MHERO_AUTH[_CLEANER]=audit|on is set (see docs/SSO_CASDOOR.md) ---
@@ -648,10 +650,12 @@ def theater_page(theater):
         )
         item["kpi_counted"] = int(row.get("valid") or 0)
     rows = list(rows_by_name.values())
+    code_by_name = groups_client.canonical_store_codes_by_name()
     for row in rows:
         groups = int(row["group_count"] or 0)
         robots = int(row["robot_count"] or 0)
         row["coverage"] = f"{robots / groups * 100:.1f}%" if groups else "—"
+        row["code"] = code_by_name.get(row["name"]) or groups_client.resolve_store_code(row["name"])
     rows.sort(key=lambda row: (-row["kpi_counted"], -row["group_count"], row["name"]))
     summary = {
         "store_count": len(rows),
@@ -687,24 +691,57 @@ def coverage_store_page():
     return redirect(coverage_store_href(name, request.args.get("theater"), request.args.get("q")) if name else "/", code=302)
 
 
-@app.route("/store/<path:store_key>")
-def store_page(store_key):
+def _render_store_page(store_key: str, *, canonical_code: str = ""):
+    host_header = _request_host_header()
     directory = load_directory(_db_path())
     data = load_data()
     names = {row["name"] for row in directory} | collect_store_names(data)
-    name = store_key if store_key in names else next(
-        (row["name"] for row in directory if row.get("code") and row["code"] == store_key), store_key
+    code_to_dir_name = {
+        str(row["code"]).strip().upper(): row["name"]
+        for row in directory
+        if row.get("code") and row.get("name")
+    }
+    name_to_dir_code = {
+        row["name"]: str(row["code"]).strip().upper()
+        for row in directory
+        if row.get("code") and row.get("name")
+    }
+
+    code = str(canonical_code or "").strip().upper()
+    store_info: dict = {}
+    if code:
+        store_info = groups_client.lookup_store_detail(code, host_header=host_header)
+        name = (
+            store_info.get("name")
+            or code_to_dir_name.get(code)
+            or (store_key if store_key in names else "")
+        )
+    else:
+        name = store_key if store_key in names else code_to_dir_name.get(str(store_key or "").strip().upper(), store_key)
+        code = name_to_dir_code.get(name, "") or groups_client.resolve_store_code(name)
+        if not code and store_key and store_key != name:
+            code = groups_client.resolve_store_code(store_key)
+        if code:
+            store_info = groups_client.lookup_store_detail(code, host_header=host_header)
+            if store_info.get("name") and name not in names:
+                name = store_info["name"]
+
+    cross_links = (
+        store_info.get("cross_links")
+        or (groups_client.build_store_cross_links(code, current_system="cleaner", host_header=host_header) if code else [])
     )
+
     theater = (request.args.get("theater") or "").strip()
     q = (request.args.get("q") or "").strip()
     filters = {key: (request.args.get(key) or "").strip() for key in ("group_from", "group_to", "date_from", "date_to")}
-    filters['date_from'], filters['date_to'] = (d.isoformat() for d in g.date_range)
+    filters["date_from"], filters["date_to"] = (d.isoformat() for d in g.date_range)
     for key, value in filters.items():
         if value:
             try:
                 filters[key] = date.fromisoformat(value).isoformat()
             except ValueError:
                 abort(400, description="日期格式应为 YYYY-MM-DD")
+
     detail = None
     db_path = _db_path()
     available = os.path.isfile(db_path)
@@ -714,26 +751,65 @@ def store_page(store_key):
             detail = store_coverage_detail(conn, name, q=q, **filters)
         finally:
             conn.close()
-    if detail is None and name in names:
+    if detail is None and name and name in names:
         national = ((data or {}).get("stats") or {}).get("national") or {}
         group_count = int(((national.get("all") or {}).get("store_stats") or {}).get(name) or 0)
         robot_count = int(((national.get("filter") or {}).get("store_stats") or {}).get(name) or 0)
         detail = {
-            "store": name, "theater": "", "group_count": group_count,
-            "robot_count": robot_count, "pending_count": max(0, group_count - robot_count),
-            "pending": [], "robot": [], "events": [], "excluded": [], "snapshot_only": True,
+            "store": name,
+            "theater": store_info.get("region") or "",
+            "group_count": group_count,
+            "robot_count": robot_count,
+            "pending_count": max(0, group_count - robot_count),
+            "pending": [],
+            "robot": [],
+            "events": [],
+            "excluded": [],
+            "snapshot_only": True,
         }
+    if detail is not None:
+        if not detail.get("theater") and store_info.get("region"):
+            detail["theater"] = store_info["region"]
+        all_group_rows = list(detail.get("pending") or []) + list(detail.get("robot") or [])
+        if all_group_rows:
+            entities_map = groups_client.load_groups_entities_map(
+                [r.get("room_id") or "" for r in all_group_rows],
+                host_header=host_header,
+            )
+            for row in all_group_rows:
+                ent = entities_map.get(str(row.get("room_id") or "").strip()) or {"owners": [], "vehicles": []}
+                row["linked_owners"] = ent["owners"]
+                row["linked_vehicles"] = ent["vehicles"]
+
+    reset_href = (
+        store_page_href(name or code, code=code, theater=theater, q=request.args.get("back_q") or "")
+        if (code or name)
+        else "/"
+    )
     return render_template(
         "coverage_store.html",
         detail=detail,
-        name=name,
+        name=name or code,
+        store_code=code,
+        store_info=store_info,
+        cross_links=cross_links,
         available=available,
         back_href=coverage_back_href(theater, request.args.get("back_q") or ""),
         q=q,
         filters=filters,
-        reset_href=coverage_store_href(name, theater, request.args.get("back_q")),
+        reset_href=reset_href,
         nav_active="coverage",
     )
+
+
+@app.route("/stores/<store_code>")
+def store_by_code_page(store_code):
+    return _render_store_page(store_code, canonical_code=store_code)
+
+
+@app.route("/store/<path:store_key>")
+def store_page(store_key):
+    return _render_store_page(store_key)
 
 
 def _export_allowed(data):
@@ -951,10 +1027,7 @@ def group_page(room_id):
         default="",
     )
     if info.get("store"):
-        back_href = (
-            "/store/" + quote(info["store"], safe="")
-            + "?start=" + quote(start) + "&end=" + quote(end)
-        )
+        back_href = store_page_href(info["store"], start=start, end=end)
         back_label = info["store"]
     else:
         back_href, back_label = "/", "拉群覆盖"
@@ -1238,6 +1311,10 @@ def _keyword_payload():
         data = load_data()
         if data and data.get("updated_at"):
             payload["synced_at"] = data["updated_at"]
+    code_by_name = groups_client.canonical_store_codes_by_name()
+    for row in payload.get("by_store") or []:
+        st_name = str(row.get("store") or "").strip()
+        row["store_code"] = (code_by_name.get(st_name) or groups_client.resolve_store_code(st_name)) if st_name else ""
     return payload, None
 
 
@@ -1493,10 +1570,13 @@ def _group_list_payload(*, paginate=True):
             [r.get("room_id") or "" for r in payload["rows"]],
             host_header=_request_host_header(),
         )
+        code_by_name = groups_client.canonical_store_codes_by_name()
         for row in payload["rows"]:
             ent = entities_map.get(str(row.get("room_id") or "").strip()) or {"owners": [], "vehicles": []}
             row["linked_owners"] = ent["owners"]
             row["linked_vehicles"] = ent["vehicles"]
+            st_name = str(row.get("store") or "").strip()
+            row["store_code"] = (code_by_name.get(st_name) or groups_client.resolve_store_code(st_name)) if st_name else ""
     return payload
 
 

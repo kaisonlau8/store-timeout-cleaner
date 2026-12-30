@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from timeout_store import connect, connect_ro, get_meta, is_readonly_open_error, list_imports
 from date_ranges import parse_range
+import groups_client
 
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 
@@ -710,9 +711,11 @@ def query_chart(
             target_rule=target_rule,
             include_empty_enabled=True,
         )
+        code_by_name = groups_client.canonical_store_codes_by_name()
         store_rows = [
             {
                 "store": row["store"],
+                "store_code": code_by_name.get(str(row["store"] or "").strip()) or groups_client.resolve_store_code(row["store"]),
                 "theater": row["theater"] or "",
                 "messages": int(row["messages"]),
                 "rooms": int(row["rooms"]),

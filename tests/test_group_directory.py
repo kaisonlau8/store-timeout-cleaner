@@ -420,7 +420,7 @@ def test_groups_list_defaults_sorting_and_shape(directory_client):
     assert payload["theaters"] == ["华东战区", "华北战区", "武汉特区"]
     assert [row["room_id"] for row in payload["rows"]] == ["r6", "r3", "r2", "r1", "r4", "r5"]
     assert set(payload["rows"][0]) == {
-        "room_id", "group_name", "store", "theater", "in_robot",
+        "room_id", "group_name", "store", "store_code", "theater", "in_robot",
         "owner_name", "member_count", "create_time",
         "linked_owners", "linked_vehicles",
     }
@@ -647,8 +647,8 @@ def test_groups_list_responsive_fixes_are_scoped_and_versioned(directory_client)
     client, _, _ = directory_client
     html = client.get("/groups").get_data(as_text=True)
     assert "css/groups-list.css?v=3" in html
-    assert "js/groups-list.js?v=9" in html
-    assert "js/groups.js?v=10" in html
+    assert "js/groups-list.js?v=10" in html
+    assert "js/groups.js?v=11" in html
 
     css = (ROOT / "static" / "css" / "groups-list.css").read_text(encoding="utf-8")
     assert "#groups-list-table-wrap" in css

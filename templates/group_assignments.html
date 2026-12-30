@@ -214,7 +214,7 @@
                             </td>
                             <td class="ga-wrap">
                                 {% if g.target_code %}
-                                    <strong>{{ g.target_name | nobreak_tail }}</strong>
+                                    <a class="ga-group-link" data-ds-link="off" href="/stores/{{ g.target_code | urlencode }}"><strong>{{ g.target_name | nobreak_tail }}</strong></a>
                                     <div class="ga-sub"><span class="ant-tag ant-tag-geekblue">{{ g.target_region }}</span> <span class="ga-mono">{{ g.target_code }}</span></div>
                                 {% elif g.status == 'non_store' %}
                                     <span class="ant-tag ant-tag-default">非门店</span>

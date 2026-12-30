@@ -682,6 +682,10 @@
         if (lastQuery.end) params.set('end', lastQuery.end);
         if (lastQuery.theater) params.set('theater', lastQuery.theater);
         const query = params.toString();
+        const code = arguments.length > 1 ? String(arguments[1] || '').trim().toUpperCase() : '';
+        if (code) {
+            return '/stores/' + encodeURIComponent(code) + (query ? '?' + query : '');
+        }
         return '/store/' + encodeURIComponent(name) + (query ? '?' + query : '');
     }
 
@@ -704,7 +708,7 @@
             tbody.innerHTML = rows.map((row, idx) => {
                 const st = row.store || '';
                 const num = (n, extra, label) => n ? '<button type="button" class="sd-num"' + evAttr(Object.assign({ store: st, q: '' }, extra), st + ' · ' + label) + '>' + n + '</button>' : '0';
-                let html = '<tr><td class="num">' + (idx + 1) + '</td><td data-card-title>' + (st ? '<a href="' + storeHref(st) + '">' + escapeHtml(st) + '</a>' : '') +
+                let html = '<tr><td class="num">' + (idx + 1) + '</td><td data-card-title>' + (st ? '<a href="' + storeHref(st, row.store_code || '') + '">' + escapeHtml(st) + '</a>' : '') +
                     '</td><td class="col-nowrap">' + escapeHtml(row.theater || '') +
                     '</td><td class="num">' + num(row.messages || 0, {}, '超时明细') +
                     '</td><td class="num">' + (row.rooms || 0) +

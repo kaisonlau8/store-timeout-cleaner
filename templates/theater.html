@@ -114,7 +114,7 @@
                     <tbody>
                         {% for row in rows %}
                         <tr>
-                            <td data-card-title><a class="store-link theater-store-link" href="/store/{{ row.name|urlencode }}?start={{ start|urlencode }}&amp;end={{ end|urlencode }}&amp;theater={{ theater|urlencode }}">{{ row.name }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a></td>
+                            <td data-card-title><a class="store-link theater-store-link" href="{{ store_href(row.name, code=row.get('code', ''), start=start, end=end, theater=theater) }}">{{ row.name }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a></td>
                             <td class="num">{{ row.group_count }}</td>
                             <td class="num">{{ row.robot_count }}</td>
                             <td class="num">{{ row.coverage }}</td>

@@ -56,7 +56,7 @@ def install_date_ranges(app):
         path = request.path
         if path.startswith('/group/') or path.startswith('/theater/') or path.startswith('/region/') or path in ('/score', '/score/store', '/timeout') or path.startswith('/api/score/') or path in ('/api/timeout/chart', '/api/timeout/export', '/api/timeout/events'):
             g.date_range = parse_range(request.args.get('start'), request.args.get('end'))
-        elif path.startswith('/store/'):
+        elif path.startswith('/store/') or path.startswith('/stores/'):
             g.date_range = parse_range(request.args.get('date_from', request.args.get('start')), request.args.get('date_to', request.args.get('end')))
             # Group creation dates are optional; validate supplied endpoints as a pair.
             if request.args.get('group_from') or request.args.get('group_to'):

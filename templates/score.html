@@ -120,8 +120,9 @@
                     </thead>
                     <tbody>
                         {% for row in report.stores %}
+                        {% set score_detail_url = '/score/store?name=' ~ (row.name|urlencode) ~ '&start=' ~ report.start ~ '&end=' ~ report.end ~ (('&theater=' ~ (report.theater|urlencode)) if report.theater else '') ~ (('&q=' ~ (report.q|urlencode)) if report.q else '') %}
                         <tr>
-                            <td data-card-title><a href="/score/store?name={{ row.name|urlencode }}&amp;start={{ report.start }}&amp;end={{ report.end }}{% if report.theater %}&amp;theater={{ report.theater|urlencode }}{% endif %}{% if report.q %}&amp;q={{ report.q|urlencode }}{% endif %}">{{ row.name | nobreak_tail }}</a></td>
+                            <td data-card-title>{% if row.code %}<a class="store-link" href="{{ store_href(row.name, code=row.code, start=report.start, end=report.end, theater=report.theater) }}">{{ row.name | nobreak_tail }}</a>{% else %}<a href="{{ score_detail_url }}">{{ row.name | nobreak_tail }}</a>{% endif %}</td>
                             <td class="col-nowrap">{{ row.code or '—' }}</td>
                             <td class="col-nowrap">{% if row.theater %}<a class="store-link" href="{{ theater_href(row.theater, report.start, report.end) }}"><span>{{ row.theater | nobreak_tail }}</span><svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}—{% endif %}</td>
                             <td class="num">{{ row.robot_group_count }}</td>
@@ -130,7 +131,7 @@
                             <td class="num">{{ row.llm_excluded or 0 }}</td>
                             <td class="num">{% if row.kind in ['zero', 'avg'] or row.rate is none %}—{% else %}{{ '%.2f'|format(row.rate) }}{% endif %}</td>
                             <td class="col-nowrap">{{ row.tier or '—' }}</td>
-                            <td class="num"><span class="score-pill {% if row.score >= 100 %}score-100{% elif row.score >= 80 %}score-80{% elif row.score >= 60 %}score-60{% else %}score-0{% endif %}">{{ '%.2f'|format(row.score) }}</span></td>
+                            <td class="num"><a href="{{ score_detail_url }}" title="查看超时评分明细" style="text-decoration:none"><span class="score-pill {% if row.score >= 100 %}score-100{% elif row.score >= 80 %}score-80{% elif row.score >= 60 %}score-60{% else %}score-0{% endif %}">{{ '%.2f'|format(row.score) }}</span></a></td>
                             <td>{{ row.remark or '—' }}</td>
                         </tr>
                         {% else %}

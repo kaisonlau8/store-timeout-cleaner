@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 from flask import Flask, Response, jsonify, render_template, request
 
-from coverage_query import theater_href
+from coverage_query import store_page_href, theater_href
 import groups_client
 from list_filters import row_visible
 from score_export import stores_to_csv, stores_to_xlsx
@@ -33,6 +33,12 @@ def _view_report(
     query = (query or "").strip()
     segment = (segment or "").strip()
     stores = list(report.get("stores") or [])
+    code_by_name = groups_client.canonical_store_codes_by_name()
+    for row in stores:
+        if not row.get("code") and row.get("name"):
+            resolved_code = code_by_name.get(str(row["name"]).strip()) or groups_client.resolve_store_code(row["name"])
+            if resolved_code:
+                row["code"] = resolved_code
     theaters = sorted({(row.get("theater") or "").strip() for row in stores if (row.get("theater") or "").strip()})
     if theater and theater not in theaters:
         theaters = sorted(set(theaters) | {theater})
@@ -89,6 +95,7 @@ def register_score(app: Flask, root: str) -> None:
     app.jinja_env.filters.setdefault("nobreak_tail", nobreak_tail)
     app.jinja_env.filters.setdefault("display_reason", display_reason)
     app.jinja_env.globals.setdefault("theater_href", theater_href)
+    app.jinja_env.globals.setdefault("store_href", store_page_href)
     @app.route("/score")
     def score_page():
         start, end = parse_range(request.args.get("start"), request.args.get("end"))

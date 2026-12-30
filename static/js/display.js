@@ -5,6 +5,11 @@ function coverageStoreHref(name) {
     const q = (current.get('q') || '').trim();
     if (theater) params.set('theater', theater);
     if (q) params.set('back_q', q);
+    const meta = (typeof window !== 'undefined' && window.STORE_META && window.STORE_META[name]) || {};
+    const code = String(meta.code || '').trim().toUpperCase();
+    if (code) {
+        return '/stores/' + encodeURIComponent(code) + (params.size ? '?' + params.toString() : '');
+    }
     return '/store/' + encodeURIComponent(name) + (params.size ? '?' + params.toString() : '');
 }
 

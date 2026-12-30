@@ -37,7 +37,7 @@
                         · 原始 {{ detail.store.raw }} / 有效 {{ detail.store.valid }}
                     {% endif %}
                     {% if detail and detail.name %}
-                        {% if detail.store %}· {% endif %}<a class="store-link" href="/store/{{ detail.name|urlencode }}?start={{ start|urlencode }}&amp;end={{ end|urlencode }}">门店详情<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>
+                        {% if detail.store %}· {% endif %}<a class="store-link" href="{{ store_href(detail.name, code=detail.store.code if detail.store else '', start=start, end=end) }}">门店详情<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>
                     {% endif %}
                 </div>
             </div>

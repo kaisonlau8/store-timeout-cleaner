@@ -133,7 +133,9 @@
             var groupName = row.group_name || '未命名客户群';
             var groupCell = '<a data-ds-link="off" href="/group/' + encodeURIComponent(roomId) + '">' + noBreakTail(groupName) + '</a>';
             var storeCell = row.store
-                ? '<a data-ds-link="off" href="/store/' + encodeURIComponent(row.store) + '">' + noBreakTail(row.store) + '</a>'
+                ? (row.store_code
+                    ? '<a data-ds-link="off" href="/stores/' + encodeURIComponent(row.store_code) + '">' + noBreakTail(row.store) + '</a>'
+                    : '<a data-ds-link="off" href="/store/' + encodeURIComponent(row.store) + '">' + noBreakTail(row.store) + '</a>')
                 : '<span class="cl-muted">未归店</span>';
             var theaterCell = row.theater
                 ? '<a class="store-link" href="' + theaterHref(row.theater) + '">' + esc(row.theater) + '<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>'

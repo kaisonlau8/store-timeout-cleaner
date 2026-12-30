@@ -128,7 +128,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? '<td data-label="售后区域"><button type="button" class="theater-chip" data-theater="' + escapeHtml(row.theater) + '" title="点击按该售后区域筛选">' + noBreakTail(row.theater) + '</button></td>'
                 : '<td data-label="售后区域"><span class="cl-muted">—</span></td>';
             const store = row.store
-                ? '<a href="/store/' + encodeURIComponent(row.store) + '">' + noBreakTail(row.store) + '</a>'
+                ? (row.store_code
+                    ? '<a href="/stores/' + encodeURIComponent(row.store_code) + '">' + noBreakTail(row.store) + '</a>'
+                    : '<a href="/store/' + encodeURIComponent(row.store) + '">' + noBreakTail(row.store) + '</a>')
                 : escapeHtml(row.store || '');
             return '<tr><td data-label="排名">' + (idx + 1) + '</td>' +
                 '<td data-label="门店" data-card-title>' + store + '</td>' +
