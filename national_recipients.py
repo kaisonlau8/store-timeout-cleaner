@@ -23,6 +23,8 @@ from datetime import datetime
 from html import escape
 from pathlib import Path
 from typing import Any
+
+from privacy_mask import mask_sensitive_text
 from zoneinfo import ZoneInfo
 
 logger = logging.getLogger(__name__)
@@ -400,12 +402,12 @@ class NationalRecipientStore:
     def _to_public(item: dict[str, Any]) -> dict[str, Any]:
         return {
             "id": item["id"],
-            "name": item["name"],
-            "note": item.get("note") or "",
+            "name": mask_sensitive_text(item["name"]),
+            "note": mask_sensitive_text(item.get("note") or ""),
             "enabled": bool(item.get("enabled", True)),
             "feishu_matched": bool(item.get("open_id")),
             "updated_at": item.get("updated_at") or "",
-            "updated_by": item.get("updated_by") or "",
+            "updated_by": mask_sensitive_text(item.get("updated_by") or ""),
         }
 
     def list_public(self) -> list[dict[str, Any]]:
@@ -442,11 +444,11 @@ class NationalRecipientStore:
             seen_oid.add(oid)
             merged.append(
                 {
-                    "name": name,
+                    "name": mask_sensitive_text(name),
                     "open_id": oid,
                     "role_label": str(entry.get("role_label") or "").strip(),
                     "region": str(entry.get("region") or "").strip(),
-                    "store_name": str(entry.get("store_name") or "").strip(),
+                    "store_name": mask_sensitive_text(str(entry.get("store_name") or "").strip()),
                 }
             )
 

@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from privacy_mask import mask_sensitive_text
 from score_llm import apply_verdicts, cache_get, llm_configured, review_status
 from score_math import MERGE_MAP, StoreInput, score_stores
 from score_rules import classify_events
@@ -200,12 +201,12 @@ def store_detail(
         item = {
             "created_at": ev.get("created_at") or "",
             "room_id": ev.get("room_id") or "",
-            "room_name": ev.get("room_name") or "未命名客户群",
+            "room_name": mask_sensitive_text(ev.get("room_name") or "未命名客户群"),
             "msg_id": ev.get("msg_id") or "",
             "rule_id": ev.get("rule_id") or "",
             "rule_name": ev.get("rule_name") or "",
-            "reason": ev.get("reason") or "",
-            "message": ev.get("msg") or "",
+            "reason": mask_sensitive_text(ev.get("reason") or ""),
+            "message": mask_sensitive_text(ev.get("msg") or ""),
             "shared": (ev.get("store") or "") in shared_from,
         }
         if item["reason"]:

@@ -10,6 +10,7 @@ from urllib.parse import quote, urlencode
 from group_keyword import list_theaters, open_ro
 import groups_client
 from list_filters import row_visible
+from privacy_mask import mask_sensitive_text
 
 
 def load_directory(db_path: str) -> list[dict[str, Any]]:
@@ -313,7 +314,7 @@ def theater_coverage(db_path: str, theater: str) -> dict[str, Any]:
         unassigned = [
             {
                 "room_id": row["room_id"] or "",
-                "group_name": row["group_name"] or "",
+                "group_name": mask_sensitive_text(row["group_name"] or ""),
                 "in_robot": int(row["in_robot"] or 0),
             }
             for row in conn.execute(
@@ -446,6 +447,16 @@ def store_coverage_detail(
     excluded = _merge_rules(excluded)
     if not rows and not has_events:
         return None
+    for item in pending:
+        item["group_name"] = mask_sensitive_text(item.get("group_name") or "")
+    for item in robot:
+        item["group_name"] = mask_sensitive_text(item.get("group_name") or "")
+    for ev in (*events, *excluded):
+        ev["content"] = mask_sensitive_text(ev.get("content") or "")
+        ev["group_name"] = mask_sensitive_text(ev.get("group_name") or "")
+        if "room_name" in ev and ev["room_name"] is not None:
+            ev["room_name"] = mask_sensitive_text(ev["room_name"])
+        ev["exclude_reason"] = mask_sensitive_text(ev.get("exclude_reason") or "")
     return {
         "store": name,
         "theater": _primary_theater(theaters),

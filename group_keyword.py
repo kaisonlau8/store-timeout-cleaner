@@ -7,6 +7,7 @@ from typing import Any
 from urllib.parse import quote
 
 from list_filters import store_query_match
+from privacy_mask import mask_optional_text, mask_sensitive_text
 from timeout_store import is_readonly_open_error
 
 
@@ -110,7 +111,7 @@ def query_keyword_groups(
     by_store = sorted(by_store_map.values(), key=lambda x: (-x["group_count"], x["store"]))
 
     unmatched = [
-        {"room_id": row["room_id"], "group_name": row["group_name"], "in_robot": row["in_robot"]}
+        {"room_id": row["room_id"], "group_name": mask_sensitive_text(row["group_name"]), "in_robot": row["in_robot"]}
         for row in rows
         if not row["store"] or not row["theater"]
     ]
@@ -129,7 +130,7 @@ def query_keyword_groups(
         "unmatched": unmatched,
         "groups": [
             {
-                "group_name": row["group_name"],
+                "group_name": mask_sensitive_text(row["group_name"]),
                 "store": row["store"],
                 "theater": row["theater"],
                 "in_robot": row["in_robot"],
@@ -220,11 +221,11 @@ def query_group_list(
     rows = [
         {
             "room_id": row["room_id"] or "",
-            "group_name": row["group_name"] or "",
+            "group_name": mask_sensitive_text(row["group_name"] or ""),
             "store": row["store"] or "",
             "theater": row["theater"] or "",
             "in_robot": int(row["in_robot"] or 0),
-            "owner_name": row["owner_name"],
+            "owner_name": mask_optional_text(row["owner_name"]),
             "member_count": row["member_count"],
             "create_time": row["create_time"] or "",
         }

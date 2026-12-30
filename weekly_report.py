@@ -19,6 +19,7 @@ from openpyxl.styles import Font
 
 from feishu_client import send_chat_card, send_chat_text
 import groups_client
+from privacy_mask import mask_sensitive_text
 from weekly_report_state import atomic_write, load_state, report_lock, save_state
 
 logger = logging.getLogger(__name__)
@@ -325,7 +326,7 @@ def render_brief(report, download_url=None):
     if report["invalid_create_times"]:
         lines.append(f"创建时间缺失或无效 {report['invalid_create_times']} 群，未计入本周新建。")
     # download_url 仅用于卡片按钮，不写入简报正文
-    return "\n".join(lines)
+    return mask_sensitive_text("\n".join(lines))
 
 
 def public_base_url() -> str:
@@ -495,8 +496,8 @@ def write_weekly_excel(report, path):
         return ws
 
     sheet("本周新建群", ["room_id", "群名", "门店", "售后区域", "是否已拉机器人", "创建时间", "群主", "人数"], [
-        [row.get("room_id", ""), row.get("group_name", ""), row.get("store", ""), row.get("theater", ""),
-         "是" if _robot(row) else "否", row.get("create_time", ""), row.get("owner_name", ""), row.get("member_count", "")]
+        [row.get("room_id", ""), mask_sensitive_text(row.get("group_name", "")), row.get("store", ""), row.get("theater", ""),
+         "是" if _robot(row) else "否", row.get("create_time", ""), mask_sensitive_text(row.get("owner_name", "")), row.get("member_count", "")]
         for row in report["new_groups"]])
     coverage = sheet("售后区域覆盖", ["售后区域", "总群", "已拉机器人群", "覆盖率", "本周新建", "本周新建已拉", "本周新建未拉", "有群门店", "已拉机器人门店"], [
         [row[key] for key in ("theater", "groups", "robot_groups", "coverage_rate", "new_groups", "new_robot_groups", "new_no_robot_groups", "stores", "robot_stores")]
@@ -773,7 +774,7 @@ def dispatch_alert_rules(report, *, notify_store, download_url="", contacts_path
             if not _robot(row):
                 item["no_robot"] += 1
                 if not item["sample_group"]:
-                    item["sample_group"] = str(row.get("group_name") or "").strip() or "未命名客户群"
+                    item["sample_group"] = mask_sensitive_text(str(row.get("group_name") or "").strip()) or "未命名客户群"
         for rule in no_robot_rules:
             threshold = max(1, int((rule.get("trigger_params") or {}).get("threshold") or 1))
             rule_roles = set(rule.get("recipient_roles") or [])

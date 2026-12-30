@@ -20,6 +20,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Iterable
 
+from privacy_mask import mask_optional_text, mask_phone, mask_sensitive_text
+
 DEFAULT_PUBLIC_BASE_URL = "https://sso-after-sales.m-hero.com"
 DEFAULT_GROUPS_DB_PATH = "/home/ubuntu/m-hero-run/data/store-groups/store_groups.sqlite3"
 _LOCAL_DEV_HOSTS = frozenset({"127.0.0.1", "localhost", "testserver", "::1"})
@@ -395,11 +397,18 @@ def fetch_group_assignments(
             "groups_pending": 0,
             "groups_non_store": 0,
         }
+    rows = list(data.get("rows") or [])
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        for k in ("group_name", "owner_name", "owner_dept", "raw_store", "note"):
+            if k in row and isinstance(row[k], str):
+                row[k] = mask_sensitive_text(row[k])
     return {
         "total": int(data.get("total") or 0),
         "page": int(data.get("page") or page),
         "size": int(data.get("size") or size),
-        "rows": list(data.get("rows") or []),
+        "rows": rows,
         "summary": summary,
         "stores": stores,
         "regions": regions,
@@ -531,9 +540,18 @@ def lookup_vehicles_owners(
 
         res = _sg_lookup(vins=vins, owner_ids=owner_ids, host_header=host_header)
         if isinstance(res, dict):
+            by_owner: dict[str, Any] = {}
+            for oid, info in (res.get("by_owner") or {}).items():
+                if isinstance(info, dict):
+                    item = dict(info)
+                    if item.get("phone"):
+                        item["phone"] = mask_phone(item["phone"])
+                    by_owner[oid] = item
+                else:
+                    by_owner[oid] = info
             return {
                 "by_vin": dict(res.get("by_vin") or {}),
-                "by_owner": dict(res.get("by_owner") or {}),
+                "by_owner": by_owner,
             }
     except Exception:
         pass
@@ -617,7 +635,7 @@ def _build_entities_for_pair(
             continue
         seen_owners.add(oid)
         oinfo = by_owner.get(oid) or {}
-        display_name = str(oinfo.get("customer_name") or "").strip() or raw_name or oid
+        display_name = mask_sensitive_text(str(oinfo.get("customer_name") or "").strip() or raw_name or oid)
         url = str(oinfo.get("owner_url") or "").strip() or owner_profile_url(oid, host_header=host_header)
         owners.append({"owner_id": oid, "name": display_name, "owner_url": url})
 
@@ -637,7 +655,7 @@ def _build_entities_for_pair(
         if p_oid and p_oid not in seen_owners:
             seen_owners.add(p_oid)
             oinfo = by_owner.get(p_oid) or {}
-            display_name = (
+            display_name = mask_sensitive_text(
                 str(oinfo.get("customer_name") or "").strip()
                 or str(vinfo.get("primary_person_name") or vinfo.get("owner_name") or "").strip()
                 or p_oid
@@ -686,6 +704,9 @@ def enrich_group_rows_entities(rows: list[dict[str, Any]], *, host_header: str =
     by_owner = lookup.get("by_owner") or {}
 
     for row, (vins, owners) in zip(rows, extracted):
+        for k in ("group_name", "owner_name", "owner_dept", "raw_store", "note"):
+            if k in row and row[k] is not None:
+                row[k] = mask_optional_text(row[k])
         built = _build_entities_for_pair(
             vins,
             owners,

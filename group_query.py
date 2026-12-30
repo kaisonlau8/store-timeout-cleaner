@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Iterable
 from zoneinfo import ZoneInfo
 
+from privacy_mask import mask_optional_text, mask_sensitive_text
 from score_query import prepare_events
 from timeout_algo import non_kpi_rules
 
@@ -71,14 +72,14 @@ def group_info(conn: sqlite3.Connection, room_id: str) -> dict[str, Any] | None:
         if row is not None:
             return {
                 "room_id": row["room_id"] or "",
-                "group_name": row["group_name"] or "",
+                "group_name": mask_sensitive_text(row["group_name"] or ""),
                 "store": row["store"] or "",
                 "theater": row["theater"] or "",
                 "create_time": row["create_time"] or "",
                 "in_robot": int(row["in_robot"] or 0),
                 "owner_id": row["owner_id"],
-                "owner_name": row["owner_name"],
-                "owner_dept": row["owner_dept"],
+                "owner_name": mask_optional_text(row["owner_name"]),
+                "owner_dept": mask_optional_text(row["owner_dept"]),
                 "member_count": row["member_count"],
             }
 
@@ -100,7 +101,7 @@ def group_info(conn: sqlite3.Connection, room_id: str) -> dict[str, Any] | None:
         return None
     return {
         "room_id": row["room_id"] or room_id,
-        "group_name": row["room_name"] or "",
+        "group_name": mask_sensitive_text(row["room_name"] or ""),
         "store": row["store"] or "",
         "theater": row["theater"] or "",
         "create_time": "",
@@ -150,7 +151,7 @@ def _item(
     reason: Any,
     minutes: int,
 ) -> dict[str, Any]:
-    text = "" if content is None else str(content)
+    text = "" if content is None else mask_sensitive_text(str(content))
     return {
         "msg_id": str(msg_id or ""),
         "rule_id": str(rule_id or ""),
@@ -158,7 +159,7 @@ def _item(
         "created_at": str(created_at or ""),
         "content": text,
         "message": text,
-        "reason": str(reason or ""),
+        "reason": mask_sensitive_text(reason or ""),
         "minutes": int(minutes or 30),
     }
 
@@ -242,7 +243,7 @@ def group_events(root: str, conn: sqlite3.Connection, room_id: str, start: Any, 
 def _message_text(msgtype: Any, content: Any) -> str:
     kind = str(msgtype or "").strip()
     if kind == "text":
-        return ("" if content is None else str(content))[:500]
+        return mask_sensitive_text("" if content is None else str(content))[:500]
     return _NON_TEXT.get(kind, "[消息]")
 
 
@@ -315,7 +316,7 @@ def local_context(
                 "time": when,
                 "role": role,
                 "role_label": _ROLE_LABEL[role],
-                "sender": sender,
+                "sender": mask_sensitive_text(sender),
                 "text": _message_text(row["msgtype"], row["content"]),
                 "trigger": str(row["msg_id"] or "") == str(msg_id or "") and bool(msg_id),
             }

@@ -6,6 +6,8 @@ import csv
 import io
 from typing import Any
 
+from privacy_mask import mask_sensitive_text
+
 COLUMNS = (
     ("name", "门店名称"),
     ("code", "门店编码"),
@@ -64,4 +66,5 @@ def _cell(row: dict[str, Any], key: str) -> Any:
         return row.get("code") or ""
     if key == "llm_excluded":
         return int(row.get("llm_excluded") or 0)
-    return row.get(key, "")
+    val = row.get(key, "")
+    return mask_sensitive_text(val) if isinstance(val, str) else val

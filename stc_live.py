@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from privacy_mask import mask_sensitive_text
 from scrm_sync import make_scrm_client
 
 SHANGHAI = ZoneInfo("Asia/Shanghai")
@@ -94,8 +95,8 @@ def group_members(root: str, room_id: str) -> list[dict[str, Any]]:
         role = _role(rec)
         members.append({
             "userid": str(rec.get("userid") or ""),
-            "name": rec.get("name") or rec.get("user_chat_nick_name") or "（未知）",
-            "nick": rec.get("user_chat_nick_name") or "",
+            "name": mask_sensitive_text(rec.get("name") or rec.get("user_chat_nick_name") or "（未知）"),
+            "nick": mask_sensitive_text(rec.get("user_chat_nick_name") or ""),
             "role": role,
             "role_label": ROLE_LABEL[role],
             "join_time": _fmt_ts(rec.get("join_time")),
@@ -153,9 +154,9 @@ def chat_context(root: str, room_id: str, at: str, rule_minutes: int = 30, msg_i
                     "emotion": "[表情]", "link": "[链接]", "weapp": "[小程序]", "revoke": "[撤回]"}.get(mtype, "[" + (mtype or "消息") + "]")
         msgs.append({
             "time": _fmt_ts(r.get("msgtime")),
-            "sender": member.get("name") or ("客户" if sender.startswith(("wm", "wo")) else sender[:6] or "未知"),
+            "sender": mask_sensitive_text(member.get("name") or ("客户" if sender.startswith(("wm", "wo")) else sender[:6] or "未知")),
             "role": member.get("role") or ("customer" if sender.startswith(("wm", "wo")) else "staff"),
-            "text": text[:500],
+            "text": mask_sensitive_text(text)[:500],
             "trigger": idx == hl,
         })
     return {"messages": msgs, "window": [_fmt_ts(start), _fmt_ts(end)], "exact": bool(msg_id) and hl is not None and str(recs[hl].get("msgid") or "") == msg_id}
@@ -199,4 +200,11 @@ def query_events(conn: sqlite3.Connection, *, theater: str = "", q: str = "", st
         f"WHERE {where} ORDER BY e.created_at DESC, e.msg_id LIMIT ? OFFSET ?",
         params + [limit, offset],
     ).fetchall()
-    return {"total": total, "events": [dict(r) for r in rows]}
+    events = []
+    for r in rows:
+        item = dict(r)
+        item["content"] = mask_sensitive_text(item.get("content") or "")
+        item["group_name"] = mask_sensitive_text(item.get("group_name") or "")
+        item["exclude_reason"] = mask_sensitive_text(item.get("exclude_reason") or "")
+        events.append(item)
+    return {"total": total, "events": events}

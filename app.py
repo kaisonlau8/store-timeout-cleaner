@@ -36,6 +36,7 @@ from group_keyword import (
 from group_query import group_events, group_info, local_context
 import groups_client
 from national_recipients import NationalRecipientStore, render_national_recipients_panel
+from privacy_mask import mask_sensitive_obj, mask_sensitive_text
 from scrm_client import ScrmError
 from scrm_sync import sync_from_scrm
 from score_query import build_theater_report
@@ -831,7 +832,7 @@ def export_csv():
     writer = csv.writer(output)
     writer.writerow(["排名", "门店名称", "群数量"])
     for idx, (store, count) in enumerate(store_stats.items(), 1):
-        writer.writerow([idx, store, count])
+        writer.writerow([idx, mask_sensitive_text(store), count])
 
     filename_map = {
         ("national", "all"): "全国全量各店群数量",
@@ -873,7 +874,7 @@ def export_all_csv():
     writer = csv.writer(output)
     writer.writerow(["序号", "店名", "全量群数", "拉机器人群数", "拉群率", "剩余待拉群数"])
     for idx, (store, all_count, filter_count, rate, remaining) in enumerate(rows, 1):
-        writer.writerow([idx, store, all_count, filter_count, rate, remaining])
+        writer.writerow([idx, mask_sensitive_text(store), all_count, filter_count, rate, remaining])
 
     return Response(
         output.getvalue().encode("utf-8-sig"),
@@ -1004,11 +1005,11 @@ def group_context_api(room_id):
             conn.close()
     if local.get("messages"):
         local["source"] = "local"
-        return jsonify(local)
+        return jsonify(mask_sensitive_obj(local, skip_keys=("room_id", "msg_id", "userid")))
     try:
         payload = dict(stc_live.chat_context(ROOT, room_id, at, minutes, msg_id=msg_id) or {})
         payload["source"] = "scrm"
-        return jsonify(payload)
+        return jsonify(mask_sensitive_obj(payload, skip_keys=("room_id", "msg_id", "userid")))
     except Exception:
         logging.exception("拉取群聊上下文失败")
         return jsonify({"error": "暂时取不到聊天记录，请稍后重试"}), 502
@@ -1043,7 +1044,7 @@ def timeout_events_api():
         abort(400, description="日期格式应为 YYYY-MM-DD")
     finally:
         conn.close()
-    return jsonify(payload)
+    return jsonify(mask_sensitive_obj(payload, skip_keys=("room_id", "msg_id", "rule_id")))
 
 
 @app.route("/api/group/<room_id>/members")
@@ -1051,7 +1052,8 @@ def group_members_api(room_id):
     if not _ROOM_RE.match(room_id):
         abort(400)
     try:
-        return jsonify({"members": stc_live.group_members(ROOT, room_id)})
+        members = stc_live.group_members(ROOT, room_id)
+        return jsonify({"members": mask_sensitive_obj(members, skip_keys=("userid",))})
     except Exception:
         logging.exception("拉取群成员失败")
         return jsonify({"error": "群成员暂时无法加载，请稍后重试"}), 502
@@ -1069,7 +1071,8 @@ def timeout_context_api():
         minutes = 30
     try:
         msg_id = (request.args.get("msg_id") or "").strip()[:120]
-        return jsonify(stc_live.chat_context(ROOT, room_id, at, min(max(minutes, 1), 240), msg_id=msg_id))
+        payload = stc_live.chat_context(ROOT, room_id, at, min(max(minutes, 1), 240), msg_id=msg_id)
+        return jsonify(mask_sensitive_obj(payload, skip_keys=("room_id", "msg_id", "userid")))
     except Exception:
         logging.exception("拉取会话上下文失败")
         return jsonify({"error": "聊天记录暂时无法加载，请稍后重试"}), 502
@@ -1194,7 +1197,7 @@ def timeout_export_csv():
     for idx, row in enumerate(payload.get("stores") or [], 1):
         line = [
             idx,
-            row.get("store") or "",
+            mask_sensitive_text(row.get("store") or ""),
             row.get("theater") or "",
             row.get("messages") or 0,
             row.get("rooms") or 0,
