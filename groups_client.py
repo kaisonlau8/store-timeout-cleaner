@@ -12,12 +12,19 @@ from __future__ import annotations
 import json
 import os
 import re
+import sqlite3
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
+
+DEFAULT_PUBLIC_BASE_URL = "https://sso-after-sales.m-hero.com"
+DEFAULT_GROUPS_DB_PATH = "/home/ubuntu/m-hero-run/data/store-groups/store_groups.sqlite3"
+_LOCAL_DEV_HOSTS = frozenset({"127.0.0.1", "localhost", "testserver", "::1"})
+_URL_DISABLED_VALUES = frozenset({"0", "off", "false", "no", "none", "disabled"})
+_SQLITE_CHUNK_SIZE = 400
 
 STANDARD_REGIONS = ("华北区", "华东区", "华南区", "华中区", "西南区", "西北区")
 
@@ -448,3 +455,377 @@ def batch_assign_groups_remote(
             "actor_role": actor_role,
         },
     )
+
+
+def _extract_host_name(host_header: str) -> str:
+    raw = str(host_header or "").split(",")[0].strip()
+    if not raw:
+        return ""
+    if "://" in raw:
+        raw = urllib.parse.urlparse(raw).netloc or raw
+    raw = raw.split("/")[0].strip()
+    if raw.startswith("["):
+        end = raw.find("]")
+        return raw[1:end].lower() if end > 0 else raw.lower()
+    return raw.split(":")[0].strip().lower()
+
+
+def segments_public_base(host_header: str = "") -> str:
+    """解析「门店与用户分群」系统访问根地址（优先复用 mhero_auth.store_groups，缺失时优雅降级）。"""
+    try:
+        from mhero_auth.store_groups import segments_public_base as _sg_base
+
+        return _sg_base(host_header=host_header)
+    except Exception:
+        pass
+    host = _extract_host_name(host_header)
+    if host in _LOCAL_DEV_HOSTS:
+        groups_url = os.environ.get("MHERO_GROUPS_URL", "").strip()
+        if groups_url and groups_url.lower() not in _URL_DISABLED_VALUES:
+            clean = groups_url.rstrip("/")
+            if clean.endswith("/api/v1/export"):
+                clean = clean[: -len("/api/v1/export")].rstrip("/")
+            if clean:
+                return clean
+    pub_base = (os.environ.get("MHERO_PUBLIC_BASE_URL") or "").strip().rstrip("/") or DEFAULT_PUBLIC_BASE_URL
+    return f"{pub_base}/segments"
+
+
+def owner_profile_url(owner_id: str | None, *, host_header: str = "") -> str:
+    """构造车主专属档案页直达链接；空值返回空字符串。"""
+    try:
+        from mhero_auth.store_groups import owner_profile_url as _sg_owner_url
+
+        return _sg_owner_url(owner_id, host_header=host_header)
+    except Exception:
+        pass
+    val = str(owner_id or "").strip()
+    if not val:
+        return ""
+    return f"{segments_public_base(host_header)}/owners/{urllib.parse.quote(val, safe='')}"
+
+
+def vehicle_profile_url(vin: str | None, *, host_header: str = "") -> str:
+    """构造车辆专属档案页直达链接（自动大写标准化）；空值返回空字符串。"""
+    try:
+        from mhero_auth.store_groups import vehicle_profile_url as _sg_vehicle_url
+
+        return _sg_vehicle_url(vin, host_header=host_header)
+    except Exception:
+        pass
+    val = str(vin or "").strip().upper()
+    if not val:
+        return ""
+    return f"{segments_public_base(host_header)}/vehicles/{urllib.parse.quote(val, safe='')}"
+
+
+def lookup_vehicles_owners(
+    vins: Iterable[str] = (),
+    owner_ids: Iterable[str] = (),
+    *,
+    host_header: str = "",
+) -> dict[str, dict[str, Any]]:
+    """只读批量反查车辆与车主档案（复用 mhero_auth.store_groups，缺失或异常时优雅降级）。"""
+    try:
+        from mhero_auth.store_groups import lookup_vehicles_owners as _sg_lookup
+
+        res = _sg_lookup(vins=vins, owner_ids=owner_ids, host_header=host_header)
+        if isinstance(res, dict):
+            return {
+                "by_vin": dict(res.get("by_vin") or {}),
+                "by_owner": dict(res.get("by_owner") or {}),
+            }
+    except Exception:
+        pass
+    return {"by_vin": {}, "by_owner": {}}
+
+
+def _is_groups_disabled() -> bool:
+    return os.environ.get("MHERO_GROUPS_DISABLE", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _resolve_groups_db_path() -> Path | None:
+    if _is_groups_disabled():
+        return None
+    env_raw = os.environ.get("MHERO_GROUPS_DB_PATH", "").strip()
+    path = Path(env_raw).expanduser() if env_raw else Path(DEFAULT_GROUPS_DB_PATH)
+    try:
+        return path if path.is_file() else None
+    except OSError:
+        return None
+
+
+def _parse_json_list(raw: Any) -> list[Any]:
+    if isinstance(raw, list):
+        return raw
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return []
+        try:
+            parsed = json.loads(text)
+            return parsed if isinstance(parsed, list) else []
+        except ValueError:
+            return []
+    return []
+
+
+def _extract_raw_vins(raw: Any) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for item in _parse_json_list(raw):
+        if isinstance(item, dict):
+            val = str(item.get("vin") or "").strip().upper()
+        else:
+            val = str(item or "").strip().upper()
+        if val and val not in seen:
+            seen.add(val)
+            out.append(val)
+    return out
+
+
+def _extract_raw_owners(raw: Any) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for item in _parse_json_list(raw):
+        if isinstance(item, dict):
+            oid = str(item.get("owner_id") or item.get("id") or "").strip()
+            name = str(item.get("customer_name") or item.get("name") or "").strip()
+        else:
+            oid = str(item or "").strip()
+            name = ""
+        if oid and oid not in seen:
+            seen.add(oid)
+            out.append((oid, name))
+    return out
+
+
+def _build_entities_for_pair(
+    raw_vins: list[str],
+    raw_owners: list[tuple[str, str]],
+    *,
+    by_vin: dict[str, dict[str, Any]],
+    by_owner: dict[str, dict[str, Any]],
+    host_header: str = "",
+) -> dict[str, list[dict[str, str]]]:
+    vehicles: list[dict[str, str]] = []
+    owners: list[dict[str, str]] = []
+    seen_owners: set[str] = set()
+
+    for oid, raw_name in raw_owners:
+        if oid in seen_owners:
+            continue
+        seen_owners.add(oid)
+        oinfo = by_owner.get(oid) or {}
+        display_name = str(oinfo.get("customer_name") or "").strip() or raw_name or oid
+        url = str(oinfo.get("owner_url") or "").strip() or owner_profile_url(oid, host_header=host_header)
+        owners.append({"owner_id": oid, "name": display_name, "owner_url": url})
+
+    for vin in raw_vins:
+        vinfo = by_vin.get(vin) or {}
+        v_url = str(vinfo.get("vehicle_url") or "").strip() or vehicle_profile_url(vin, host_header=host_header)
+        vehicles.append(
+            {
+                "vin": vin,
+                "plate": str(vinfo.get("plate") or "").strip(),
+                "series": str(vinfo.get("series") or "").strip(),
+                "model": str(vinfo.get("model") or "").strip(),
+                "vehicle_url": v_url,
+            }
+        )
+        p_oid = str(vinfo.get("primary_person_id") or vinfo.get("owner_id") or "").strip()
+        if p_oid and p_oid not in seen_owners:
+            seen_owners.add(p_oid)
+            oinfo = by_owner.get(p_oid) or {}
+            display_name = (
+                str(oinfo.get("customer_name") or "").strip()
+                or str(vinfo.get("primary_person_name") or vinfo.get("owner_name") or "").strip()
+                or p_oid
+            )
+            o_url = (
+                str(oinfo.get("owner_url") or "").strip()
+                or str(vinfo.get("owner_url") or "").strip()
+                or owner_profile_url(p_oid, host_header=host_header)
+            )
+            owners.append({"owner_id": p_oid, "name": display_name, "owner_url": o_url})
+
+    return {"owners": owners, "vehicles": vehicles}
+
+
+def enrich_group_rows_entities(rows: list[dict[str, Any]], *, host_header: str = "") -> None:
+    """为客户群归属行批量补齐可直达人/车专属页的 `linked_vehicles` 与 `linked_owner_items`。"""
+    if not rows:
+        return
+    extracted: list[tuple[list[str], list[tuple[str, str]]]] = []
+    all_vins: list[str] = []
+    all_owner_ids: list[str] = []
+    seen_vins: set[str] = set()
+    seen_oids: set[str] = set()
+
+    for row in rows:
+        vins = _extract_raw_vins(row.get("linked_vins") if "linked_vins" in row else row.get("linked_vins_json"))
+        owners = _extract_raw_owners(
+            row.get("linked_owners") if "linked_owners" in row else row.get("linked_owners_json")
+        )
+        extracted.append((vins, owners))
+        for v in vins:
+            if v not in seen_vins:
+                seen_vins.add(v)
+                all_vins.append(v)
+        for oid, _ in owners:
+            if oid not in seen_oids:
+                seen_oids.add(oid)
+                all_owner_ids.append(oid)
+
+    lookup = (
+        lookup_vehicles_owners(vins=all_vins, owner_ids=all_owner_ids, host_header=host_header)
+        if (all_vins or all_owner_ids)
+        else {"by_vin": {}, "by_owner": {}}
+    )
+    by_vin = lookup.get("by_vin") or {}
+    by_owner = lookup.get("by_owner") or {}
+
+    for row, (vins, owners) in zip(rows, extracted):
+        built = _build_entities_for_pair(
+            vins,
+            owners,
+            by_vin=by_vin,
+            by_owner=by_owner,
+            host_header=host_header,
+        )
+        row["linked_vehicles"] = built["vehicles"]
+        row["linked_owner_items"] = built["owners"]
+
+
+def load_groups_entities_map(
+    room_ids: Iterable[str],
+    *,
+    host_header: str = "",
+) -> dict[str, dict[str, list[dict[str, str]]]]:
+    """按 room_id 批量只读加载客户群关联车主与车辆直链列表（优先 store_groups.sqlite3，次选快照）。"""
+    clean_ids: list[str] = []
+    seen: set[str] = set()
+    for rid in room_ids or ():
+        s = str(rid or "").strip()
+        if s and s not in seen:
+            seen.add(s)
+            clean_ids.append(s)
+    if not clean_ids or _is_groups_disabled():
+        return {}
+
+    raw_by_room: dict[str, tuple[list[str], list[tuple[str, str]]]] = {}
+    db_path = _resolve_groups_db_path()
+    queried_db = False
+    if db_path is not None:
+        conn: sqlite3.Connection | None = None
+        try:
+            uri = f"file:{urllib.parse.quote(str(db_path.resolve()))}?mode=ro"
+            conn = sqlite3.connect(uri, uri=True, timeout=1.5)
+            conn.row_factory = sqlite3.Row
+            cols = {str(r[1]) for r in conn.execute("PRAGMA table_info(group_assignments)").fetchall()}
+            if "room_id" in cols:
+                queried_db = True
+                v_col = "linked_vins_json" if "linked_vins_json" in cols else "'[]' AS linked_vins_json"
+                o_col = "linked_owners_json" if "linked_owners_json" in cols else "'[]' AS linked_owners_json"
+                for i in range(0, len(clean_ids), _SQLITE_CHUNK_SIZE):
+                    chunk = clean_ids[i : i + _SQLITE_CHUNK_SIZE]
+                    ph = ",".join("?" for _ in chunk)
+                    rows = conn.execute(
+                        f"SELECT room_id, {v_col}, {o_col} FROM group_assignments WHERE room_id IN ({ph})",
+                        chunk,
+                    ).fetchall()
+                    for row in rows:
+                        rid = str(row["room_id"] or "").strip()
+                        if not rid:
+                            continue
+                        raw_by_room[rid] = (
+                            _extract_raw_vins(row["linked_vins_json"]),
+                            _extract_raw_owners(row["linked_owners_json"]),
+                        )
+        except (sqlite3.Error, OSError):
+            pass
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except sqlite3.Error:
+                    pass
+
+    # 仅在本地只读 SQLite 库不可用时，才回退检查本地快照中可能携带的关联字段（避免每次页面访问触发额外 HTTP）
+    if not queried_db and _resolve_export_path() is not None:
+        snap = load_snapshot()
+        ga_map = snap.get("group_assignments") if isinstance(snap, dict) else None
+        if isinstance(ga_map, dict):
+            for rid in clean_ids:
+                ga = ga_map.get(rid)
+                if not isinstance(ga, dict):
+                    continue
+                vins = _extract_raw_vins(ga.get("linked_vins") or ga.get("linked_vins_json"))
+                owners = _extract_raw_owners(ga.get("linked_owners") or ga.get("linked_owners_json"))
+                if vins or owners:
+                    raw_by_room[rid] = (vins, owners)
+
+    if not raw_by_room:
+        return {}
+
+    all_vins: list[str] = []
+    all_oids: list[str] = []
+    seen_vins: set[str] = set()
+    seen_oids: set[str] = set()
+    for vins, owners in raw_by_room.values():
+        for v in vins:
+            if v not in seen_vins:
+                seen_vins.add(v)
+                all_vins.append(v)
+        for oid, _ in owners:
+            if oid not in seen_oids:
+                seen_oids.add(oid)
+                all_oids.append(oid)
+
+    lookup = (
+        lookup_vehicles_owners(vins=all_vins, owner_ids=all_oids, host_header=host_header)
+        if (all_vins or all_oids)
+        else {"by_vin": {}, "by_owner": {}}
+    )
+    by_vin = lookup.get("by_vin") or {}
+    by_owner = lookup.get("by_owner") or {}
+
+    return {
+        rid: _build_entities_for_pair(
+            vins,
+            owners,
+            by_vin=by_vin,
+            by_owner=by_owner,
+            host_header=host_header,
+        )
+        for rid, (vins, owners) in raw_by_room.items()
+    }
+
+
+def load_group_entities(room_id: str, *, host_header: str = "") -> dict[str, list[dict[str, str]]]:
+    """加载单个客户群的关联车主与关联车辆列表（优先只读 SQLite / 快照，仅在本地库不可用时回退 m-hero-groups API）。"""
+    rid = str(room_id or "").strip()
+    empty: dict[str, list[dict[str, str]]] = {"owners": [], "vehicles": []}
+    if not rid or _is_groups_disabled():
+        return empty
+    has_local_db = _resolve_groups_db_path() is not None
+    by_room = load_groups_entities_map([rid], host_header=host_header)
+    if rid in by_room:
+        return by_room[rid]
+    if has_local_db:
+        return empty
+    # 仅在本地只读库不可用且显式配置 MHERO_GROUPS_URL 时回退查询 API
+    explicit_url = os.environ.get("MHERO_GROUPS_URL", "").strip()
+    if explicit_url and explicit_url.lower() not in _URL_DISABLED_VALUES:
+        try:
+            data = fetch_group_assignments(q=rid, page=1, size=20)
+            matched = [r for r in (data.get("rows") or []) if str(r.get("room_id") or "").strip() == rid]
+            if matched:
+                enrich_group_rows_entities(matched, host_header=host_header)
+                return {
+                    "owners": list(matched[0].get("linked_owner_items") or []),
+                    "vehicles": list(matched[0].get("linked_vehicles") or []),
+                }
+        except GroupsApiError:
+            pass
+    return empty

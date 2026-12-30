@@ -10,7 +10,7 @@
     <style>{{ ds_css()|safe }}</style>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=14">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/group-assignments.css') }}?v=1">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/group-assignments.css') }}?v=2">
 </head>
 <body>
     {{ ds_sprite()|safe }}
@@ -141,6 +141,7 @@
                             {% if can_edit %}<th class="ga-col-chk"><label class="ant-check-hit"><input type="checkbox" id="chk-all" aria-label="全选当前页"></label></th>{% endif %}
                             <th data-card-title>客户群名称</th>
                             <th>原登记门店</th>
+                            <th>关联车主</th>
                             <th>关联车辆</th>
                             <th>最终归属门店</th>
                             {% if can_edit %}<th>单条调整</th>{% endif %}
@@ -150,12 +151,14 @@
                         {% for g in data.rows %}
                         {% set cands = (g.evidence or {}).get('candidates') or [] %}
                         {% set cand_items = [] %}{% for c in cands[:4] %}{% if c.code %}{% set _ = cand_items.append({'code': c.code}) %}{% endif %}{% endfor %}
+                        {% set owner_items = g.linked_owner_items or [] %}
+                        {% set vehicle_items = g.linked_vehicles or [] %}
                         <tr>
                             {% if can_edit %}
                             <td class="ga-col-chk"><label class="ant-check-hit"><input type="checkbox" class="grp-chk" name="room_ids" form="batch-form" value="{{ g.room_id }}" aria-label="选择 {{ g.group_name or '未命名客户群' }}"></label></td>
                             {% endif %}
                             <td class="ga-wrap">
-                                <strong>{{ g.group_name or '未命名客户群' }}</strong>
+                                <a class="ga-group-link" data-ds-link="off" href="/group/{{ g.room_id | urlencode }}"><strong>{{ g.group_name or '未命名客户群' }}</strong></a>
                                 <div class="ga-sub">
                                     {% if g.in_robot %}<span class="ant-tag ant-tag-processing">机器人</span>{% endif %}
                                     {% if g.owner_name %}<span>群主：{{ g.owner_name }}</span>{% endif %}
@@ -167,8 +170,43 @@
                                 {% if g.owner_dept %}<div class="ga-sub">{{ g.owner_dept }}</div>{% endif %}
                             </td>
                             <td class="ga-wrap">
-                                {% if g.linked_vins %}
-                                    <div class="ga-mono">{{ g.linked_vins[0].vin[:6] }}…{{ g.linked_vins[0].vin[-4:] }}{% if g.linked_vins|length > 1 %} (+{{ g.linked_vins|length - 1 }}){% endif %}</div>
+                                {% if owner_items %}
+                                    <div class="ga-entity-list">
+                                        {% for o in owner_items[:3] %}
+                                        <a class="ga-entity-link" href="{{ o.owner_url }}" target="_blank" rel="noopener" data-ds-link="off">{{ o.name }}</a>
+                                        {% endfor %}
+                                    </div>
+                                    {% if owner_items|length > 3 %}
+                                    <details class="ga-more-links">
+                                        <summary>其余 {{ owner_items|length - 3 }} 位车主</summary>
+                                        <div class="ga-entity-list">
+                                            {% for o in owner_items[3:] %}
+                                            <a class="ga-entity-link" href="{{ o.owner_url }}" target="_blank" rel="noopener" data-ds-link="off">{{ o.name }}</a>
+                                            {% endfor %}
+                                        </div>
+                                    </details>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="ga-sub ga-sub-flat">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="ga-wrap">
+                                {% if vehicle_items %}
+                                    <div class="ga-entity-list">
+                                        {% for v in vehicle_items[:3] %}
+                                        <a class="ga-entity-link ga-mono" href="{{ v.vehicle_url }}" target="_blank" rel="noopener" data-ds-link="off">{{ v.vin }}</a>
+                                        {% endfor %}
+                                    </div>
+                                    {% if vehicle_items|length > 3 %}
+                                    <details class="ga-more-links">
+                                        <summary>其余 {{ vehicle_items|length - 3 }} 台车辆</summary>
+                                        <div class="ga-entity-list">
+                                            {% for v in vehicle_items[3:] %}
+                                            <a class="ga-entity-link ga-mono" href="{{ v.vehicle_url }}" target="_blank" rel="noopener" data-ds-link="off">{{ v.vin }}</a>
+                                            {% endfor %}
+                                        </div>
+                                    </details>
+                                    {% endif %}
                                     {% if g.series %}<div class="ga-sub">{{ g.series|join(' / ') }}</div>{% endif %}
                                 {% else %}
                                     <span class="ga-sub ga-sub-flat">无车辆关联</span>
@@ -206,7 +244,7 @@
                             {% endif %}
                         </tr>
                         {% else %}
-                        <tr><td colspan="{{ 6 if can_edit else 4 }}" class="ga-empty-cell">暂无匹配客户群</td></tr>
+                        <tr><td colspan="{{ 7 if can_edit else 5 }}" class="ga-empty-cell">暂无匹配客户群</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>

@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=14">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=7">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/groups-list.css') }}?v=2">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/groups-list.css') }}?v=3">
 </head>
 <body>
     {{ ds_sprite()|safe }}
@@ -73,6 +73,8 @@
                             <th data-card-title>群名</th>
                             <th>门店</th>
                             <th>售后区域</th>
+                            <th>关联车主</th>
+                            <th>关联车辆</th>
                             <th>机器人</th>
                             <th>群主</th>
                             <th>群人数</th>
@@ -172,7 +174,7 @@
     <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=2"></script>
     <script src="{{ url_for('static', filename='js/stc-detail.js') }}?v=9"></script>
     <script src="{{ url_for('static', filename='js/groups.js') }}?v=10"></script>
-    <script src="{{ url_for('static', filename='js/groups-list.js') }}?v=8"></script>
+    <script src="{{ url_for('static', filename='js/groups-list.js') }}?v=9"></script>
     <script>{{ ds_cards()|safe }}</script>
 </body>
 </html>

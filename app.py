@@ -907,6 +907,10 @@ def timeout_chart_api():
 _ROOM_RE = re.compile(r"^[A-Za-z0-9_\-]{6,80}$")
 
 
+def _request_host_header() -> str:
+    return (request.headers.get("X-Forwarded-Host") or request.host or "").strip()
+
+
 @app.route("/group/<room_id>")
 def group_page(room_id):
     start, end = (day.isoformat() for day in g.date_range)
@@ -929,6 +933,8 @@ def group_page(room_id):
                 groups=None,
                 counts=None,
                 latest="",
+                linked_owners=[],
+                linked_vehicles=[],
                 start=start,
                 end=end,
                 back_href="/",
@@ -937,6 +943,7 @@ def group_page(room_id):
             ),
             404,
         )
+    entities = groups_client.load_group_entities(room_id, host_header=_request_host_header())
     counts = {key: len(value) for key, value in groups.items()}
     latest = max(
         (event.get("created_at") or "" for items in groups.values() for event in items),
@@ -956,6 +963,8 @@ def group_page(room_id):
         groups=groups,
         counts=counts,
         latest=latest,
+        linked_owners=entities["owners"],
+        linked_vehicles=entities["vehicles"],
         start=start,
         end=end,
         back_href=back_href,
@@ -1297,6 +1306,9 @@ def group_assignments_page():
             "regions": list(groups_client.STANDARD_REGIONS),
         }
 
+    if data.get("rows"):
+        groups_client.enrich_group_rows_entities(data["rows"], host_header=_request_host_header())
+
     total = int(data.get("total") or 0)
     eff_size = max(1, int(data.get("size") or size))
     total_pages = max(1, (total + eff_size - 1) // eff_size)
@@ -1473,6 +1485,15 @@ def _group_list_payload(*, paginate=True):
         abort(400, description=str(exc))
     finally:
         conn.close()
+    if paginate and payload.get("rows"):
+        entities_map = groups_client.load_groups_entities_map(
+            [r.get("room_id") or "" for r in payload["rows"]],
+            host_header=_request_host_header(),
+        )
+        for row in payload["rows"]:
+            ent = entities_map.get(str(row.get("room_id") or "").strip()) or {"owners": [], "vehicles": []}
+            row["linked_owners"] = ent["owners"]
+            row["linked_vehicles"] = ent["vehicles"]
     return payload
 
 

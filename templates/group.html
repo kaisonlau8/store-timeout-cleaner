@@ -25,6 +25,52 @@
         .event-highlight > td { background: var(--color-pill-tab-blue-selected-background) !important; }
         .group-more { margin: 10px 0 2px; text-align: center; }
         .group-more .filter-btn[hidden] { display: none; }
+        .group-entity-card {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            gap: 12px 24px;
+            padding: 12px 16px;
+            margin-bottom: 16px;
+            background: var(--ant-color-bg-container, #fff);
+            border: 1px solid var(--ant-color-split, #ebebeb);
+            border-radius: var(--radius-xl, 12px);
+        }
+        .group-entity-group {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            min-width: 0;
+        }
+        .group-entity-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--color-text-secondary, #737373);
+            white-space: nowrap;
+        }
+        .group-entity-link {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 10px;
+            border-radius: var(--radius-full, 999px);
+            background: var(--color-pill-tab-blue-selected-background, #eff6ff);
+            border: 1px solid var(--color-status-blue-background, #bfdbfe);
+            color: var(--color-button-ghost-foreground, #1447e6);
+            font-size: 13px;
+            line-height: 1.5;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .group-entity-link:hover {
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        .group-entity-vin {
+            font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+            font-variant-numeric: tabular-nums;
+            font-size: 12.5px;
+        }
     </style>
 </head>
 <body>
@@ -62,6 +108,26 @@
             </div>
         </div>
 {% else %}
+{% if linked_owners or linked_vehicles %}
+        <section class="group-entity-card" aria-label="关联车主与车辆">
+            {% if linked_owners %}
+            <div class="group-entity-group">
+                <span class="group-entity-label">关联车主</span>
+                {% for o in linked_owners %}
+                <a class="group-entity-link" href="{{ o.owner_url }}" target="_blank" rel="noopener" data-ds-link="off">{{ o.name }}</a>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% if linked_vehicles %}
+            <div class="group-entity-group">
+                <span class="group-entity-label">关联车辆</span>
+                {% for v in linked_vehicles %}
+                <a class="group-entity-link group-entity-vin" href="{{ v.vehicle_url }}" target="_blank" rel="noopener" data-ds-link="off">{{ v.vin }}{% if v.plate %} · {{ v.plate }}{% endif %}</a>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </section>
+{% endif %}
         <div class="summary-cards coverage-metrics group-metrics">
             <div class="card">
                 <h4>计入 KPI 超时</h4>

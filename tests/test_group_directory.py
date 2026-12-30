@@ -422,6 +422,7 @@ def test_groups_list_defaults_sorting_and_shape(directory_client):
     assert set(payload["rows"][0]) == {
         "room_id", "group_name", "store", "theater", "in_robot",
         "owner_name", "member_count", "create_time",
+        "linked_owners", "linked_vehicles",
     }
     missing = next(row for row in payload["rows"] if row["room_id"] == "r5")
     assert missing["owner_name"] is None
@@ -645,8 +646,8 @@ def test_groups_list_export_js_uses_current_filters_without_pagination():
 def test_groups_list_responsive_fixes_are_scoped_and_versioned(directory_client):
     client, _, _ = directory_client
     html = client.get("/groups").get_data(as_text=True)
-    assert "css/groups-list.css?v=2" in html
-    assert "js/groups-list.js?v=8" in html
+    assert "css/groups-list.css?v=3" in html
+    assert "js/groups-list.js?v=9" in html
     assert "js/groups.js?v=10" in html
 
     css = (ROOT / "static" / "css" / "groups-list.css").read_text(encoding="utf-8")

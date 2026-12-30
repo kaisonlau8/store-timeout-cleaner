@@ -101,6 +101,26 @@
         return '第 ' + page + ' / ' + totalPages + ' 页 · 共 ' + total + ' 个群';
     }
 
+    function renderEntityLinks(items, kind, roomId) {
+        if (!Array.isArray(items) || !items.length) {
+            return '<span class="cl-muted">—</span>';
+        }
+        var maxShown = 2;
+        var parts = items.slice(0, maxShown).map(function (item) {
+            var href = kind === 'owner' ? (item.owner_url || '') : (item.vehicle_url || '');
+            var text = kind === 'owner' ? (item.name || item.owner_id || '') : (item.vin || '');
+            if (!text) return '';
+            if (!href) return '<span class="' + (kind === 'vehicle' ? 'gl-vin-link' : '') + '">' + esc(text) + '</span>';
+            var cls = kind === 'vehicle' ? 'gl-entity-link gl-vin-link' : 'gl-entity-link';
+            return '<a class="' + cls + '" href="' + esc(href) + '" target="_blank" rel="noopener" data-ds-link="off">' + esc(text) + '</a>';
+        }).filter(Boolean);
+        if (!parts.length) return '<span class="cl-muted">—</span>';
+        if (items.length > maxShown && roomId) {
+            parts.push('<a class="gl-entity-more" data-ds-link="off" href="/group/' + encodeURIComponent(roomId) + '">其余 ' + (items.length - maxShown) + ' 项</a>');
+        }
+        return '<div class="gl-entity-list">' + parts.join('') + '</div>';
+    }
+
     function renderRows(rows) {
         var tbody = document.querySelector('#groups-list-table tbody');
         if (!tbody) return;
@@ -118,6 +138,8 @@
             var theaterCell = row.theater
                 ? '<a class="store-link" href="' + theaterHref(row.theater) + '">' + esc(row.theater) + '<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>'
                 : '<span class="cl-muted">未归属区域</span>';
+            var linkedOwnersCell = renderEntityLinks(row.linked_owners, 'owner', roomId);
+            var linkedVehiclesCell = renderEntityLinks(row.linked_vehicles, 'vehicle', roomId);
             var robotCell = row.in_robot
                 ? '<span class="ant-tag ant-tag-success">已拉机器人</span>'
                 : '<span class="ant-tag">未拉</span>';
@@ -131,6 +153,8 @@
                 '<td data-label="群名" data-card-title>' + groupCell + '</td>' +
                 '<td data-label="门店">' + storeCell + '</td>' +
                 '<td data-label="售后区域">' + theaterCell + '</td>' +
+                '<td data-label="关联车主">' + linkedOwnersCell + '</td>' +
+                '<td data-label="关联车辆">' + linkedVehiclesCell + '</td>' +
                 '<td data-label="机器人">' + robotCell + '</td>' +
                 '<td data-label="群主">' + ownerCell + '</td>' +
                 '<td data-label="群人数">' + memberCell + '</td>' +
