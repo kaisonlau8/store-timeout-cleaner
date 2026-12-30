@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import logging
 import os
@@ -10,6 +11,7 @@ import re
 import sqlite3
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
+from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from openpyxl import Workbook
@@ -25,6 +27,10 @@ ROOT = Path(__file__).resolve().parent
 REPORT_DIR = ROOT / "data" / "weekly_reports"
 REPORT_FILENAME_RE = re.compile(r"\d{4}-\d{2}-\d{2}_weekly\.xlsx")
 SHANGHAI = ZoneInfo("Asia/Shanghai")
+DEFAULT_PUBLIC_BASE_URL = "https://sso-after-sales.m-hero.com"
+WEEKLY_REPORT_ACTION_LABEL = "查看拉群周报"
+TIMEOUT_STATS_ACTION_LABEL = "查看超时提醒统计"
+COVERAGE_HOME_ACTION_LABEL = "查看企业微信管理"
 METRIC_KEYS = ("new_groups", "robot_rooms_added", "renamed_groups", "updated_groups", "in_robot_updated")
 MIN_TIMEOUT_MINUTES = 30  # 周报主数字只计 timeout_rule.chat_time_out >= 30
 # 简报必须逐条列出的标准售后区域（含 0）；数据中多出的区域会追加在后。
@@ -322,11 +328,134 @@ def render_brief(report, download_url=None):
     return "\n".join(lines)
 
 
-def build_weekly_card(brief, download_url, *, title=None):
-    """飞书 interactive 卡片：正文 +「下载明细」跳转按钮（需登录的 URL）。"""
+def public_base_url() -> str:
+    """获取对外公网 SSO 网关根地址（优先读 MHERO_PUBLIC_BASE_URL，默认 https://sso-after-sales.m-hero.com）。"""
+    try:
+        from mhero_auth.heroclaw import public_base_url as _hc_public_base_url
+
+        return _hc_public_base_url()
+    except Exception:
+        raw = str(os.environ.get("MHERO_PUBLIC_BASE_URL") or DEFAULT_PUBLIC_BASE_URL).strip()
+        return (raw or DEFAULT_PUBLIC_BASE_URL).rstrip("/")
+
+
+def build_weekly_reports_url(filename: str = "") -> str:
+    base = f"{public_base_url()}/timeout/weekly-reports"
+    fname = str(filename or "").strip().lstrip("/")
+    return f"{base}/{fname}" if fname else base
+
+
+def build_timeout_stats_url(*, theater: str = "", store: str = "", start: str = "", end: str = "") -> str:
+    base = f"{public_base_url()}/timeout/timeout"
+    params: list[tuple[str, str]] = []
+    th = str(theater or "").strip()
+    if th and th not in ("未归属区域", "未归属战区", "未知"):
+        params.append(("theater", th))
+    st = str(store or "").strip()
+    if st:
+        params.append(("q", st))
+    s_date = str(start or "").strip()
+    if s_date:
+        params.append(("start", s_date))
+    e_date = str(end or "").strip()
+    if e_date:
+        params.append(("end", e_date))
+    return f"{base}?{urlencode(params)}" if params else base
+
+
+def build_coverage_home_url(*, theater: str = "", store: str = "") -> str:
+    base = f"{public_base_url()}/timeout/"
+    params: list[tuple[str, str]] = []
+    th = str(theater or "").strip()
+    if th and th not in ("未归属区域", "未归属战区", "未知"):
+        params.append(("theater", th))
+    st = str(store or "").strip()
+    if st:
+        params.append(("q", st))
+    return f"{base}?{urlencode(params)}" if params else base
+
+
+def _resolve_weekly_download_url(link_base: str, filename: str) -> str:
+    """构造单期周报明细下载公网链接，优先使用统一网关 MHERO_PUBLIC_BASE_URL 并避免旧 41box 域名与相对路径。"""
+    fname = str(filename or "").strip().lstrip("/")
+    if str(os.environ.get("MHERO_PUBLIC_BASE_URL") or "").strip():
+        return build_weekly_reports_url(fname)
+    raw = str(link_base or "").strip().rstrip("/")
+    if raw.startswith(("http://", "https://")) and ".41box.com" not in raw.lower():
+        return f"{raw}/weekly-reports/{fname}"
+    return build_weekly_reports_url(fname)
+
+
+def _is_group_assign_rule(rule) -> bool:
+    """防御性拦截：绝不发送任何「指派未归属门店客户群 / 客户群归属」通知或待办。"""
+    if not isinstance(rule, dict):
+        return False
+    try:
+        from mhero_auth.heroclaw import is_removed_group_assign_rule
+
+        if is_removed_group_assign_rule(rule):
+            return True
+    except Exception:
+        pass
+    rid = str(rule.get("id") or "").strip().lower()
+    trig = str(rule.get("trigger_type") or "").strip().lower()
+    if any(k in rid or k in trig for k in ("unassigned_group", "pending_group", "group_assign")):
+        return True
+    joined = " ".join(
+        str(rule.get(k) or "")
+        for k in ("name", "title_template", "body_template", "todo_summary_template")
+    )
+    if "客户群" in joined and any(k in joined for k in ("未归属", "待归属", "待指派", "归属指派", "指派门店")):
+        return True
+    return False
+
+
+def _invoke_chat_sender(fn, chat_id, payload, *, action_url="", action_label="", event_type=""):
+    try:
+        params = inspect.signature(fn).parameters
+        accepts_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()) or {
+            "action_url",
+            "action_label",
+            "event_type",
+        }.issubset(params.keys())
+    except (TypeError, ValueError):
+        accepts_kw = False
+    if accepts_kw:
+        return fn(
+            chat_id,
+            payload,
+            action_url=action_url,
+            action_label=action_label,
+            event_type=event_type,
+        )
+    return fn(chat_id, payload)
+
+
+def build_weekly_card(brief, download_url, *, title=None, page_url=None, page_label=WEEKLY_REPORT_ACTION_LABEL):
+    """飞书 interactive 卡片：正文 +「下载明细」与「查看拉群周报」跳转按钮（需登录的 URL）。"""
     if not download_url or not str(download_url).strip():
         raise ValueError("缺少明细下载 URL")
     title = title or "拉群覆盖周报"
+    dl_url = str(download_url).strip()
+    resolved_page_url = build_weekly_reports_url() if page_url is None else str(page_url or "").strip()
+    resolved_page_label = str(page_label or "").strip() or WEEKLY_REPORT_ACTION_LABEL
+    actions = [
+        {
+            "tag": "button",
+            "text": {"tag": "plain_text", "content": "下载明细"},
+            "type": "primary",
+            "url": dl_url,
+        }
+    ]
+    if resolved_page_url and resolved_page_url != dl_url:
+        actions.append(
+            {
+                "tag": "button",
+                "text": {"tag": "plain_text", "content": resolved_page_label},
+                "type": "default",
+                "url": resolved_page_url,
+            }
+        )
     return {
         "config": {"wide_screen_mode": True},
         "header": {
@@ -340,14 +469,7 @@ def build_weekly_card(brief, download_url, *, title=None):
             },
             {
                 "tag": "action",
-                "actions": [
-                    {
-                        "tag": "button",
-                        "text": {"tag": "plain_text", "content": "下载明细"},
-                        "type": "primary",
-                        "url": str(download_url).strip(),
-                    }
-                ],
+                "actions": actions,
             },
         ],
     }
@@ -623,14 +745,19 @@ def dispatch_alert_rules(report, *, notify_store, download_url="", contacts_path
     if not is_heroclaw_enabled():
         return summary
 
-    no_robot_rules = notify_store.active_rules_for_trigger("new_group_no_robot")
-    timeout_rules = notify_store.active_rules_for_trigger("store_timeout_threshold")
+    no_robot_rules = [
+        r for r in notify_store.active_rules_for_trigger("new_group_no_robot") if not _is_group_assign_rule(r)
+    ]
+    timeout_rules = [
+        r for r in notify_store.active_rules_for_trigger("store_timeout_threshold") if not _is_group_assign_rule(r)
+    ]
     if not no_robot_rules and not timeout_rules:
         return summary
 
     contacts = _load_contacts_recipients(contacts_path, national_path=national_path)
     base_ctx = _build_weekly_context(report)
     week = report.get("week_start") or ""
+    week_end = report.get("week_end") or ""
 
     if no_robot_rules:
         by_store: dict[str, dict] = {}
@@ -670,13 +797,17 @@ def dispatch_alert_rules(report, *, notify_store, download_url="", contacts_path
                     "未配机器人群数": str(st["no_robot"]),
                     "群名称": st["sample_group"],
                 }
+                coverage_url = build_coverage_home_url(theater=st["theater"], store=sname)
                 try:
                     res = dispatch_rule_to_recipients(
                         notify_store,
                         rule,
                         recipients=recs,
                         context=ctx,
-                        origin_url=download_url,
+                        origin_url=coverage_url,
+                        action_url=coverage_url,
+                        action_label=COVERAGE_HOME_ACTION_LABEL,
+                        event_type="new_group_no_robot",
                         biz_key=f"cleaner-no-robot-{week}-{sname}",
                         dry_run=dry_run,
                     )
@@ -703,19 +834,29 @@ def dispatch_alert_rules(report, *, notify_store, download_url="", contacts_path
                 )
                 if not has_direct:
                     continue
+                theater_name = _canon_theater(st.get("theater"))
                 ctx = {
                     **base_ctx,
                     "门店名称": sname,
-                    "区域": _canon_theater(st.get("theater")),
+                    "区域": theater_name,
                     "有效超时次数": str(valid),
                 }
+                timeout_url = build_timeout_stats_url(
+                    theater=theater_name,
+                    store=sname,
+                    start=week,
+                    end=week_end,
+                )
                 try:
                     res = dispatch_rule_to_recipients(
                         notify_store,
                         rule,
                         recipients=recs,
                         context=ctx,
-                        origin_url=download_url,
+                        origin_url=timeout_url,
+                        action_url=timeout_url,
+                        action_label=TIMEOUT_STATS_ACTION_LABEL,
+                        event_type="store_timeout_threshold",
                         biz_key=f"cleaner-timeout-{week}-{sname}",
                         dry_run=dry_run,
                     )
@@ -772,13 +913,19 @@ def run_weekly_report(week_start=None, *, dry_run=None, force=False, state_path=
             directory = Path(out_dir) if out_dir is not None else REPORT_DIR
             filename = f"{week}_weekly.xlsx"
             excel = write_weekly_excel(report, directory / filename)
-            download_url = f"{cfg['link_base'].rstrip('/')}/weekly-reports/{filename}"
+            weekly_page_url = build_weekly_reports_url()
+            download_url = _resolve_weekly_download_url(cfg["link_base"], filename)
             brief = render_brief(report, download_url)
             brief_path = directory / "brief.txt"
             atomic_write(brief_path, lambda tmp: tmp.write_text(brief + "\n", encoding="utf-8"))
             atomic_write(directory / f"{week}_brief.txt", lambda tmp: tmp.write_text(brief + "\n", encoding="utf-8"))
-            card = build_weekly_card(brief, download_url, title=f"拉群覆盖周报｜{report['week_start']} ~ {report['week_end']}")
-            result.update(report=report, brief=brief, download_url=download_url, card=card,
+            card = build_weekly_card(
+                brief,
+                download_url,
+                title=f"拉群覆盖周报｜{report['week_start']} ~ {report['week_end']}",
+                page_url=weekly_page_url,
+            )
+            result.update(report=report, brief=brief, download_url=download_url, page_url=weekly_page_url, card=card,
                           excel_path=str(excel), brief_path=str(brief_path))
         except Exception:
             if not protected:
@@ -839,7 +986,11 @@ def run_weekly_report(week_start=None, *, dry_run=None, force=False, state_path=
                             push_body = rendered_body if brief in rendered_body else f"{rendered_body}\n\n{brief}"
                     except Exception:
                         pass
-                push_card = build_weekly_card(push_body, download_url, title=push_title) if notify_rule is not None else card
+                push_card = (
+                    build_weekly_card(push_body, download_url, title=push_title, page_url=weekly_page_url)
+                    if notify_rule is not None
+                    else card
+                )
                 try:
                     from mhero_auth.heroclaw import heroclaw_context
                 except Exception:
@@ -847,20 +998,37 @@ def run_weekly_report(week_start=None, *, dry_run=None, force=False, state_path=
 
                 def _send_group():
                     if msg_format == "text":
-                        return send_chat_text(target_chat_id, f"{push_title}\n{push_body}")
-                    return send_chat_card(target_chat_id, push_card)
+                        return _invoke_chat_sender(
+                            send_chat_text,
+                            target_chat_id,
+                            f"{push_title}\n{push_body}",
+                            action_url=weekly_page_url,
+                            action_label=WEEKLY_REPORT_ACTION_LABEL,
+                            event_type="weekly_coverage_report",
+                        )
+                    return _invoke_chat_sender(
+                        send_chat_card,
+                        target_chat_id,
+                        push_card,
+                        action_url=weekly_page_url,
+                        action_label=WEEKLY_REPORT_ACTION_LABEL,
+                        event_type="weekly_coverage_report",
+                    )
 
                 if heroclaw_context is not None:
                     with heroclaw_context(
                         rule_id=(notify_rule or {}).get("id", "cleaner_weekly_report"),
                         scene=(notify_rule or {}).get("name", "客户群覆盖与超时统计周报推送"),
+                        event_type="weekly_coverage_report",
+                        action_url=weekly_page_url,
+                        action_label=WEEKLY_REPORT_ACTION_LABEL,
                         biz_key=f"cleaner-weekly-{week}",
                     ):
                         message = _send_group()
                 else:
                     message = _send_group()
 
-            if notify_store is not None and notify_rule:
+            if notify_store is not None and notify_rule and not _is_group_assign_rule(notify_rule):
                 try:
                     from mhero_auth.heroclaw import dispatch_rule_to_recipients, is_heroclaw_enabled
 
@@ -878,7 +1046,10 @@ def run_weekly_report(week_start=None, *, dry_run=None, force=False, state_path=
                                 rule_without_group,
                                 recipients=dir_recipients,
                                 context=weekly_ctx,
-                                origin_url=download_url,
+                                origin_url=weekly_page_url,
+                                action_url=weekly_page_url,
+                                action_label=WEEKLY_REPORT_ACTION_LABEL,
+                                event_type="weekly_coverage_report",
                                 biz_key=f"cleaner-weekly-{week}",
                             )
                 except Exception:

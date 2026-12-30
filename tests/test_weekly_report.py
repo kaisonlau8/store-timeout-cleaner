@@ -616,3 +616,199 @@ def test_cleaner_store_alert_rules_dispatch_via_heroclaw(tmp_path, monkeypatch):
     assert ("cleaner_no_robot_alert", "ou_sup_1", "both") in sent_pairs
     assert ("cleaner_timeout_alert", "ou_mgr_1", "both") in sent_pairs
     assert ("cleaner_timeout_alert", "ou_sup_1", "both") in sent_pairs
+
+    # 校验所有告警卡片与飞书待办均携带精准公网深链接与按钮
+    no_robot_payloads = [p for p in sent_payloads if p["rule_id"] == "cleaner_no_robot_alert"]
+    assert no_robot_payloads
+    for p in no_robot_payloads:
+        assert p["action_label"] == "查看企业微信管理"
+        assert p["action_url"].startswith("https://sso-after-sales.m-hero.com/timeout/?")
+        assert "theater=" in p["action_url"] and "q=" in p["action_url"]
+        card_actions = [a for el in (p.get("card") or {}).get("elements", []) if el.get("tag") == "action" for a in el.get("actions", [])]
+        assert any(a["text"]["content"] == "查看企业微信管理" and a["url"] == p["action_url"] for a in card_actions)
+        todo = p.get("todo") or {}
+        assert todo["origin_url"] == p["action_url"]
+        assert todo["origin_title"] == "查看企业微信管理"
+        assert p["action_url"] in todo["description"]
+
+    timeout_payloads = [p for p in sent_payloads if p["rule_id"] == "cleaner_timeout_alert"]
+    assert timeout_payloads
+    for p in timeout_payloads:
+        assert p["action_label"] == "查看超时提醒统计"
+        assert p["action_url"].startswith("https://sso-after-sales.m-hero.com/timeout/timeout?")
+        assert "theater=" in p["action_url"] and "q=" in p["action_url"]
+        assert f"start={WEEK}" in p["action_url"] and "end=2026-10-25" in p["action_url"]
+        card_actions = [a for el in (p.get("card") or {}).get("elements", []) if el.get("tag") == "action" for a in el.get("actions", [])]
+        assert any(a["text"]["content"] == "查看超时提醒统计" and a["url"] == p["action_url"] for a in card_actions)
+        todo = p.get("todo") or {}
+        assert todo["origin_url"] == p["action_url"]
+        assert todo["origin_title"] == "查看超时提醒统计"
+        assert p["action_url"] in todo["description"]
+
+
+def test_cleaner_action_links_and_zero_group_assign_rules(tmp_path, monkeypatch, inputs):
+    import io
+    import app as stc_app
+    import feishu_client as fc
+    from mhero_auth.heroclaw import NotifyConfigStore
+
+    # 1) 绝不包含任何「指派未归属门店客户群 / 客户群归属」通知或待办规则
+    rules_file = tmp_path / "cleaner_links_rules.json"
+    store = NotifyConfigStore("cleaner", rules_file)
+    spec = store.spec()
+    for trig in spec.get("triggers") or []:
+        t_key = str(trig.get("key") or "")
+        t_lbl = str(trig.get("label") or "")
+        assert "pending_group" not in t_key and "unassigned_group" not in t_key
+        assert "未归属门店客户群" not in t_lbl and "指派未归属" not in t_lbl
+    for r in store.list_rules():
+        assert not wr._is_group_assign_rule(r)
+        assert "未归属门店客户群" not in str(r.get("name") or "")
+        assert "指派未归属" not in str(r.get("name") or "")
+
+    assert wr._is_group_assign_rule({"id": "pending_groups", "name": "指派未归属门店客户群"}) is True
+    assert wr._is_group_assign_rule({"id": "custom_x", "name": "待指派客户群提醒"}) is True
+
+    # 2) 公网深链接构造（默认走 sso-after-sales.m-hero.com，忽略遗留 41box 域名，支持 MHERO_PUBLIC_BASE_URL）
+    monkeypatch.delenv("MHERO_PUBLIC_BASE_URL", raising=False)
+    monkeypatch.setenv("STC_LINK_BASE", "https://store-timeout-cleaner.41box.com")
+    assert wr._resolve_weekly_download_url("https://store-timeout-cleaner.41box.com", f"{WEEK}_weekly.xlsx") == (
+        f"https://sso-after-sales.m-hero.com/timeout/weekly-reports/{WEEK}_weekly.xlsx"
+    )
+    assert wr.build_weekly_reports_url() == "https://sso-after-sales.m-hero.com/timeout/weekly-reports"
+    assert wr.build_timeout_stats_url() == "https://sso-after-sales.m-hero.com/timeout/timeout"
+    assert wr.build_coverage_home_url() == "https://sso-after-sales.m-hero.com/timeout/"
+    # 未归属区域不拼接无意义 theater 参数
+    assert "theater=" not in wr.build_timeout_stats_url(theater="未归属区域", store="测试门店")
+    assert "q=" in wr.build_timeout_stats_url(theater="未归属区域", store="测试门店")
+
+    card = wr.build_weekly_card("周报摘要", f"https://sso-after-sales.m-hero.com/timeout/weekly-reports/{WEEK}_weekly.xlsx")
+    actions = card["elements"][1]["actions"]
+    assert [a["text"]["content"] for a in actions] == ["下载明细", "查看拉群周报"]
+    assert actions[1]["url"] == "https://sso-after-sales.m-hero.com/timeout/weekly-reports"
+
+    # 3) 周报群卡片、群文本与个人待办均携带精准 action_url / action_label
+    monkeypatch.setenv("CLEANER_NOTIFY_RULES_FILE", str(rules_file))
+    if stc_app._cleaner_notify_store is not None:
+        monkeypatch.setattr(stc_app._cleaner_notify_store, "path", rules_file)
+    monkeypatch.setattr(stc_app, "_can_edit_cleaner_notify", lambda: True)
+    monkeypatch.setattr(wr, "send_chat_card", fc.send_chat_card)
+    monkeypatch.setattr(wr, "send_chat_text", fc.send_chat_text)
+    monkeypatch.setenv("MHERO_HEROCLAW_URL", "http://127.0.0.1:9017")
+    monkeypatch.setenv("MHERO_HEROCLAW_TOKEN", "test-hc-token")
+
+    sent_payloads = []
+
+    def fake_hc_open(req, timeout=15):
+        body = json.loads(req.data.decode("utf-8")) if req.data else {}
+        if req.full_url.endswith("/api/v1/notify/send"):
+            sent_payloads.append(body)
+            return io.BytesIO(json.dumps({"ok": True, "notify_ok": True, "todo_ok": True, "external_id": f"hc-{len(sent_payloads)}"}).encode())
+        return io.BytesIO(json.dumps({"ok": True}).encode())
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_hc_open)
+
+    store.upsert_rule(
+        {
+            "id": "cleaner_weekly_report",
+            "name": "客户群覆盖与超时统计周报推送",
+            "enabled": True,
+            "trigger_type": "weekly_coverage_report",
+            "delivery_mode": "both",
+            "msg_format": "text",
+            "recipient_roles": ["group", "national"],
+            "custom_recipients": [{"name": "测试收件人", "open_id": "ou_test_weekly"}],
+            "group_target": "oc_weekly_text",
+            "title_template": "周报（{周期起止}）",
+            "body_template": "覆盖率 {覆盖率}",
+            "todo_summary_template": "查阅拉群周报（{周期起止}）",
+        },
+        actor="测试管理员",
+    )
+    res_weekly = wr.run_weekly_report(WEEK, dry_run=False, **inputs)
+    assert not res_weekly["skipped"]
+    assert res_weekly["page_url"] == "https://sso-after-sales.m-hero.com/timeout/weekly-reports"
+    assert res_weekly["download_url"] == f"https://sso-after-sales.m-hero.com/timeout/weekly-reports/{WEEK}_weekly.xlsx"
+
+    grp_text = [p for p in sent_payloads if p.get("sub_type") == "chat_text"]
+    assert len(grp_text) == 1
+    assert grp_text[0]["action_url"] == "https://sso-after-sales.m-hero.com/timeout/weekly-reports"
+    assert grp_text[0]["action_label"] == "查看拉群周报"
+    assert "查看拉群周报：https://sso-after-sales.m-hero.com/timeout/weekly-reports" in grp_text[0]["text"]
+
+    person_both = [p for p in sent_payloads if p.get("open_id") == "ou_test_weekly"]
+    assert len(person_both) == 1
+    assert person_both[0]["action_url"] == "https://sso-after-sales.m-hero.com/timeout/weekly-reports"
+    assert person_both[0]["action_label"] == "查看拉群周报"
+    assert person_both[0]["todo"]["origin_url"] == "https://sso-after-sales.m-hero.com/timeout/weekly-reports"
+    assert person_both[0]["todo"]["origin_title"] == "查看拉群周报"
+    assert "https://sso-after-sales.m-hero.com/timeout/weekly-reports" in person_both[0]["todo"]["description"]
+
+    # 4) /api/notifications/test 覆盖全部 3 条规则，均携带对应业务深链接与按钮
+    sent_payloads.clear()
+    client = stc_app.app.test_client()
+    expected_test_links = {
+        "cleaner_weekly_report": ("https://sso-after-sales.m-hero.com/timeout/weekly-reports", "查看拉群周报"),
+        "cleaner_no_robot_alert": ("https://sso-after-sales.m-hero.com/timeout/", "进入企业微信管理"),
+        "cleaner_timeout_alert": ("https://sso-after-sales.m-hero.com/timeout/timeout", "查看超时提醒统计"),
+    }
+    for rid, (exp_url, exp_label) in expected_test_links.items():
+        resp = client.post(
+            "/api/notifications/test",
+            json={"rule_id": rid, "dry_run": False, "test_open_id": "ou_test_admin", "recipient_name": "测试管理员"},
+        )
+        assert resp.status_code == 200, resp.get_data(as_text=True)
+        payload = sent_payloads[-1]
+        assert payload["action_url"] == exp_url
+        assert payload["action_label"] == exp_label
+        if payload.get("card"):
+            btns = [a for el in payload["card"].get("elements", []) if el.get("tag") == "action" for a in el.get("actions", [])]
+            assert any(b.get("url") == exp_url and b.get("text", {}).get("content") == exp_label for b in btns)
+        if payload.get("todo"):
+            assert payload["todo"]["origin_url"] == exp_url
+            assert payload["todo"]["origin_title"] == exp_label
+
+    # 5) 直连飞书兜底（未启用 HeroClaw）时，send_chat_text / send_chat_card 同样附带可点击链接/按钮
+    monkeypatch.delenv("MHERO_HEROCLAW_URL", raising=False)
+    monkeypatch.setenv("FEISHU_APP_ID", "test-app")
+    monkeypatch.setenv("FEISHU_APP_SECRET", "test-secret")
+    direct_calls = []
+
+    def fake_direct_open(req, timeout=20):
+        direct_calls.append(req)
+        payload = (
+            {"code": 0, "tenant_access_token": "mock-token"}
+            if len(direct_calls) % 2 == 1
+            else {"code": 0, "data": {"message_id": "direct-id"}}
+        )
+        return io.BytesIO(json.dumps(payload).encode())
+
+    monkeypatch.setattr(fc.urllib.request, "urlopen", fake_direct_open)
+    fc.send_chat_text(
+        "oc_direct",
+        "周报内容",
+        action_url="https://sso-after-sales.m-hero.com/timeout/weekly-reports",
+        action_label="查看拉群周报",
+    )
+    direct_txt = json.loads(json.loads(direct_calls[1].data)["content"])["text"]
+    assert "查看拉群周报：https://sso-after-sales.m-hero.com/timeout/weekly-reports" in direct_txt
+
+    fc.send_chat_card(
+        "oc_direct",
+        {"config": {"wide_screen_mode": True}, "elements": [{"tag": "div", "text": {"tag": "lark_md", "content": "正文"}}]},
+        action_url="https://sso-after-sales.m-hero.com/timeout/timeout",
+        action_label="查看超时提醒统计",
+    )
+    direct_card = json.loads(json.loads(direct_calls[3].data)["content"])
+    direct_btns = [a for el in direct_card.get("elements", []) if el.get("tag") == "action" for a in el.get("actions", [])]
+    assert any(
+        b.get("url") == "https://sso-after-sales.m-hero.com/timeout/timeout"
+        and b.get("text", {}).get("content") == "查看超时提醒统计"
+        for b in direct_btns
+    )
+
+    # 6) MHERO_PUBLIC_BASE_URL 覆盖验证
+    monkeypatch.setenv("MHERO_PUBLIC_BASE_URL", "https://custom.m-hero.example")
+    assert wr.build_weekly_reports_url() == "https://custom.m-hero.example/timeout/weekly-reports"
+    assert wr.build_timeout_stats_url() == "https://custom.m-hero.example/timeout/timeout"
+    assert wr.build_coverage_home_url() == "https://custom.m-hero.example/timeout/"

@@ -152,7 +152,7 @@ JSONL 损坏/缺失则拒绝生成，不把缺失数据当作零。
 
 - `weekday/hour/minute`：默认周一 09:40；拒绝 00:00、08:30、09:00、09:30、12:00 前后 5 分钟（含跨午夜）。
 - `metrics_path`：优先读 `STC_METRICS_PATH`，其次配置，再回落 `~/m-hero-run/cron-logs/scrm-tier-metrics.jsonl`。
-- `link_base`：优先读 `STC_LINK_BASE`；公网地址仅在环境/未入库配置中设置，默认生成相对下载链接。
+- `link_base`：优先读 `MHERO_PUBLIC_BASE_URL`（默认 `https://sso-after-sales.m-hero.com`，自动拼接 `/timeout/weekly-reports/<file>`），也兼容非旧域名 `STC_LINK_BASE`。
 - `chat_id`：默认建议“售后服务运营”；只影响显式发送。
 - `state_path`：默认 `data/weekly_reports/state.json`，相对路径以仓库根目录为基准；`--state-path` 可覆盖。
 - `sending_timeout_seconds`：默认 21600（6 小时）。
