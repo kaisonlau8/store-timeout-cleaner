@@ -175,7 +175,7 @@ class CoveragePageTests(unittest.TestCase):
     def test_unknown_store_page(self):
         resp = self.client.get("/coverage/store?name=" + "不存在的门店", follow_redirects=True)
         self.assertEqual(resp.status_code, 200)
-        self.assertIn("没有这家门店", resp.get_data(as_text=True))
+        self.assertIn("未找到该门店记录", resp.get_data(as_text=True))
 
     def test_monthly_script_preserves_query(self):
         script = Path(__file__).resolve().parents[1].joinpath("static/js/display.js").read_text(encoding="utf-8")

@@ -129,7 +129,7 @@
             <div class="ant-empty">
                 <div class="ant-empty-image"><svg class="ai" aria-hidden="true"><use href="#i-inbox"/></svg></div>
                 <h2 class="ant-empty-title">暂无群数据</h2>
-                <p class="ant-empty-desc">暂无客户群数据，请等待同步完成后查看</p>
+                <p class="ant-empty-desc">当前暂无客户群统计数据，请稍后刷新查看。</p>
             </div>
         </div>
         {% elif not detail %}
@@ -138,13 +138,13 @@
                 <div class="ant-empty-image"><svg class="ai" aria-hidden="true"><use href="#i-inbox"/></svg></div>
                 {% if store_info and store_info.found %}
                 <h2 class="ant-empty-title">该门店在企业微信暂无客户群</h2>
-                <p class="ant-empty-desc">当前门店暂未同步到企业微信客户群记录，可切换上方业务系统查看其他档案。</p>
+                <p class="ant-empty-desc">当前门店暂无企业微信客户群记录，可通过上方业务系统切换查看其他档案。</p>
                 {% elif store_code %}
                 <h2 class="ant-empty-title">暂无该门店的企业微信记录</h2>
-                <p class="ant-empty-desc">未找到门店编码「{{ store_code }}」对应的客户群记录，可切换上方业务系统核查。</p>
+                <p class="ant-empty-desc">未找到门店编码「{{ store_code }}」对应的客户群记录，可通过上方业务系统切换核查。</p>
                 {% else %}
-                <h2 class="ant-empty-title">没有这家门店</h2>
-                <p class="ant-empty-desc">客户群里没有{% if name %}「{{ name }}」{% else %}要查看的门店{% endif %}。请从拉群覆盖的门店明细点进来。</p>
+                <h2 class="ant-empty-title">未找到该门店记录</h2>
+                <p class="ant-empty-desc">未查询到{% if name %}「{{ name }}」{% else %}所选门店{% endif %}的客户群记录，请从拉群覆盖列表中选择门店查看。</p>
                 {% endif %}
             </div>
         </div>
@@ -192,7 +192,7 @@
             {% if request.args.get('back_q') %}<input type="hidden" name="back_q" value="{{ request.args.get('back_q') }}">{% endif %}
             <div class="selector-group store-search">
                 <label for="store-q">搜索群与超时记录</label>
-                <input type="search" id="store-q" name="q" value="{{ q }}" placeholder="群名、消息内容、规则名或剔除原因">
+                <input type="search" id="store-q" name="q" value="{{ q }}" placeholder="群名、消息内容、规则名称或不计入说明">
             </div>
             {{ picker(filters.group_from, filters.group_to, 'group_from', 'group_to', 'group_from', 'group_to', '群创建日期', true) }}
             {{ picker(filters.date_from, filters.date_to, 'date_from', 'date_to', 'date_from', 'date_to', '超时日期范围') }}
@@ -201,7 +201,7 @@
         </form>
         </div>
         </details>
-        {% if detail.snapshot_only %}<p class="chart-hint">该门店数据来自最近一次汇总，群名单同步完成后即可查看明细。</p>{% endif %}
+        {% if detail.snapshot_only %}<p class="chart-hint">当前展示最近一次汇总统计，群组明细稍后更新。</p>{% endif %}
 
         <details class="ant-collapse store-collapse stat-block coverage-groups" id="pending-groups">
             <summary class="ant-collapse-header"><span class="ant-collapse-title">未拉机器人的群</span><span class="ant-badge-count store-count">{{ detail.pending|length }}</span></summary>
@@ -239,7 +239,7 @@
                         {% endfor %}
                     </tbody>
                 </table>
-                <div class="group-more"><button type="button" class="filter-btn" data-group-more{% if pending_more <= 0 %} hidden{% endif %}>显示更多（剩 {{ pending_more if pending_more > 0 else 0 }}）</button></div>
+                <div class="group-more"><button type="button" class="filter-btn" data-group-more{% if pending_more <= 0 %} hidden{% endif %}>加载更多（剩余 {{ pending_more if pending_more > 0 else 0 }} 条）</button></div>
             </div>
             </div>
         </details>
@@ -280,7 +280,7 @@
                         {% endfor %}
                     </tbody>
                 </table>
-                <div class="group-more"><button type="button" class="filter-btn" data-group-more{% if robot_more <= 0 %} hidden{% endif %}>显示更多（剩 {{ robot_more if robot_more > 0 else 0 }}）</button></div>
+                <div class="group-more"><button type="button" class="filter-btn" data-group-more{% if robot_more <= 0 %} hidden{% endif %}>加载更多（剩余 {{ robot_more if robot_more > 0 else 0 }} 条）</button></div>
             </div>
             </div>
         </details>
@@ -306,12 +306,12 @@
             <div class="ant-collapse-content">
             <div class="store-table-wrapper">
                 <table class="store-table">
-                    <thead><tr><th data-card-title>群名</th><th>客户发言时间</th><th>消息</th><th>规则名称</th><th>剔除原因</th><th>操作</th></tr></thead>
+                    <thead><tr><th data-card-title>群名</th><th>客户发言时间</th><th>消息</th><th>规则名称</th><th>不计入说明</th><th>操作</th></tr></thead>
                     <tbody>
                         {% for row in detail.excluded %}
-                        <tr data-msg="{{ row.msg_id }}"><td data-card-title>{% if row.room_id %}<a class="sd-link" href="/group/{{ row.room_id|urlencode }}?start={{ filters.date_from|urlencode }}&amp;end={{ filters.date_to|urlencode }}&amp;event={{ row.msg_id|urlencode }}">{{ row.group_name or '（未知群）' }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}{{ row.group_name or '（未知群）' }}{% endif %}</td><td>{{ row.created_at }}</td><td class="cell-msg">{{ (row.content or '')[:80] }}</td><td>{{ row.rule_name or '（未知规则）' }}{{ row.rule_name|kpi_tag }}</td><td><span class="ant-tag">{{ row.exclude_reason|display_reason }}</span></td><td>{% if row.room_id %}<button type="button" class="sd-btn" data-sd-events="{{ {'store': detail.store, 'room_id': row.room_id, 'msg_id': row.msg_id, 'rule_id': row.rule_id, 'start': row.created_at[:10], 'end': row.created_at[:10], 'status': 'excluded'}|tojson|forceescape }}" data-sd-title="{{ row.group_name or '超时明细' }} · {{ row.created_at[:10] }}">上下文 / 成员</button>{% endif %}</td></tr>
+                        <tr data-msg="{{ row.msg_id }}"><td data-card-title>{% if row.room_id %}<a class="sd-link" href="/group/{{ row.room_id|urlencode }}?start={{ filters.date_from|urlencode }}&amp;end={{ filters.date_to|urlencode }}&amp;event={{ row.msg_id|urlencode }}">{{ row.group_name or '（未知群）' }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}{{ row.group_name or '（未知群）' }}{% endif %}</td><td>{{ row.created_at }}</td><td class="cell-msg">{{ (row.content or '')[:80] }}</td><td>{{ row.rule_name or '（未知规则）' }}{{ row.rule_name|kpi_tag }}</td><td><span class="ant-tag">{{ (row.exclude_reason|display_reason)|replace('复核剔除:', '非考核会话：')|replace('复核剔除', '非考核会话') }}</span></td><td>{% if row.room_id %}<button type="button" class="sd-btn" data-sd-events="{{ {'store': detail.store, 'room_id': row.room_id, 'msg_id': row.msg_id, 'rule_id': row.rule_id, 'start': row.created_at[:10], 'end': row.created_at[:10], 'status': 'excluded'}|tojson|forceescape }}" data-sd-title="{{ row.group_name or '超时明细' }} · {{ row.created_at[:10] }}">上下文 / 成员</button>{% endif %}</td></tr>
                         {% else %}
-                        <tr><td colspan="6" class="cl-muted">当前条件下没有被剔除的消息</td></tr>
+                        <tr><td colspan="6" class="cl-muted">当前筛选条件下无不计入考核的记录</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>

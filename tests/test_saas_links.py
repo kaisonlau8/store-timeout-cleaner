@@ -461,7 +461,7 @@ async function settle() { for (let i = 0; i < 20; i += 1) await Promise.resolve(
 def test_stc_detail_error_messages_are_friendly():
     source = _read("static/js/stc-detail.js")
     assert "'请求失败 ' + r.status" not in source
-    for text in ("参数无效，无法查询", "没有权限查看", "没有找到对应记录", "服务暂时不可用，请稍后重试"):
+    for text in ("请求参数无效，无法完成查询", "当前账号无查看权限", "未查询到对应记录", "服务暂时不可用，请稍后重试"):
         assert text in source
 
     script = r"""
@@ -482,9 +482,9 @@ async function expect(status, body, message) {
   await assert.rejects(window.__getJSON('/x'), (err) => err.message === message);
 }
 (async () => {
-  await expect(400, {}, '参数无效，无法查询');
-  await expect(403, {}, '没有权限查看');
-  await expect(404, {}, '没有找到对应记录');
+  await expect(400, {}, '请求参数无效，无法完成查询');
+  await expect(403, {}, '当前账号无查看权限');
+  await expect(404, {}, '未查询到对应记录');
   await expect(500, {}, '服务暂时不可用，请稍后重试');
   await expect(503, {}, '服务暂时不可用，请稍后重试');
   await expect(400, {error: '后端给的错误'}, '后端给的错误');
@@ -544,10 +544,10 @@ const document = {addEventListener() {}, getElementById() { return null; }};
 const window = {};
 const context = {window, document, requestAnimationFrame: (fn) => fn(), setTimeout() {}, fetch: null};
 vm.runInNewContext(src, context);
-assert.equal(window.__statusLabel('excluded'), '已剔除 ');
+assert.equal(window.__statusLabel('excluded'), '不计入考核 ');
 assert.equal(window.__statusLabel('all'), '共 ');
-assert.equal(window.__statusLabel('valid'), '计入 ');
-assert.equal(window.__statusLabel(undefined), '计入 ');
+assert.equal(window.__statusLabel('valid'), '计入考核 ');
+assert.equal(window.__statusLabel(undefined), '计入考核 ');
 console.log('ok');
 """.replace("SOURCE", json.dumps(str(ROOT / "static/js/stc-detail.js")))
     assert _run_node(script) == "ok"
@@ -575,8 +575,9 @@ assert(!duplicate.includes('重复触发'));
 const other = window.__eventItem(Object.assign({}, base, {exclude_reason: '寒暄/结束语/纯表情'}));
 assert(other.includes('<span class="sd-tag">不计入：寒暄/结束语/纯表情</span>'));
 const reviewed = window.__eventItem(Object.assign({}, base, {exclude_reason: 'LLM复核剔除: 闲聊'}));
-assert(reviewed.includes('<span class="sd-tag">不计入：复核剔除: 闲聊</span>'));
+assert(reviewed.includes('<span class="sd-tag">不计入：非考核会话: 闲聊</span>'));
 assert(!reviewed.includes('LLM'));
+assert(!reviewed.includes('复核剔除'));
 const unnamed = window.__eventItem(Object.assign({}, base, {group_name: ''}));
 assert(unnamed.includes('未命名客户群'));
 assert(!unnamed.includes('>r1<'));

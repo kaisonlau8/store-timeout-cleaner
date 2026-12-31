@@ -71,7 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function cardHtml(title, value, hint) {
         return (
-            '<div class="card"><h4>' + escapeHtml(title) + '</h4>' +
+            '<div class="card"><h2>' + escapeHtml(title) + '</h2>' +
             '<div class="big-number" style="font-size:32px">' + value + '</div>' +
             '<div class="sub-stat">' + escapeHtml(hint) + '</div></div>'
         );
@@ -145,7 +145,7 @@ document.addEventListener('DOMContentLoaded', () => {
         tbody.innerHTML = '';
         const rows = data.unmatched || [];
         if (!rows.length) {
-            emptyRow(tbody, 2, '匹配的群都已归店');
+            emptyRow(tbody, 2, '匹配客户群均已归属门店');
             return;
         }
         tbody.innerHTML = rows.map((row) => {
@@ -160,23 +160,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function render(data) {
         if (!theatersFilled) fillTheaters(data.theaters, data.theater);
-        syncedAt.textContent = data.synced_at ? '数据同步：' + data.synced_at : '按群名关键字统计';
+        syncedAt.textContent = data.synced_at ? '更新时间：' + data.synced_at : '按群名关键字统计';
         if (!data.total) {
             resultBox.hidden = true;
             emptyBox.hidden = false;
             emptyDesc.textContent = '关键字「' + data.keyword + '」' +
                 (data.theater ? '（' + data.theater + '）' : '') +
                 (data.q ? '、门店「' + data.q + '」' : '') +
-                (data.only_robot ? '、仅已拉机器人群' : '') + ' 暂无匹配，调整关键字或筛选试试';
+                (data.only_robot ? '、仅已拉机器人群' : '') + ' 暂无匹配结果，请调整关键字或筛选条件后重新查询。';
             return;
         }
         emptyBox.hidden = true;
         resultBox.hidden = false;
         cardsBox.innerHTML =
-            cardHtml('匹配群总数', data.total, '群名含「' + data.keyword + '」' + (data.theater ? ' · ' + data.theater : '') + (data.q ? ' · 门店「' + data.q + '」' : '')) +
-            cardHtml('已拉机器人群数', data.robot_total, '匹配群中已拉超时提醒机器人') +
-            cardHtml('涉及门店数', data.matched_store_total, '匹配群按群主部门归店') +
-            cardHtml('未归店群数', data.unmatched_total, '缺门店或售后区域信息');
+            cardHtml('匹配群总数', data.total, '群名包含「' + data.keyword + '」' + (data.theater ? ' · ' + data.theater : '') + (data.q ? ' · 门店「' + data.q + '」' : '')) +
+            cardHtml('已拉机器人群数', data.robot_total, '匹配群中已接入超时提醒机器人') +
+            cardHtml('涉及门店数', data.matched_store_total, '已归属门店数量') +
+            cardHtml('未归店群数', data.unmatched_total, '待确认归属门店的客户群');
         renderTheaterTable(data);
         renderStoreTable(data);
         renderUnmatchedTable(data);

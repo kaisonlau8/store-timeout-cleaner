@@ -113,7 +113,7 @@ def test_kpi_confirmation_modal_and_rule_detection():
     template = _read("templates/admin_rules.html")
     source = _read("static/js/admin-rules.js")
     assert 'class="ant-modal ant-modal-confirm' in template
-    assert "KPI 只统计 30 分钟规则，勾选后此规则将计入评分" in template
+    assert "考核评分默认仅统计 30 分钟超时规则，勾选后该规则将一并纳入考核评分计算" in template
     assert "THIRTY_MINUTE_RULE_ID = '2055182790919555459'" in source
     assert "function isThirtyMinuteRule" in source
     assert "form.counts_for_kpi.checked = false" in source
@@ -133,14 +133,14 @@ def test_date_error_page_has_nav_and_retry_buttons(rules_env):
     )
     assert response.status_code == 400
     html = response.get_data(as_text=True)
-    assert "日期范围错误" in html
+    assert "查询周期无效" in html
     assert 'aria-label="主导航"' in html
-    assert "用默认日期重新打开" in html
+    assert "按默认周期重新打开" in html
     assert "返回拉群覆盖" in html
     assert 'data-ds-back="' not in html
 
     retry = html_lib.unescape(
-        re.search(r'href="([^"]*)">用默认日期重新打开', html).group(1)
+        re.search(r'href="([^"]*)">按默认周期重新打开', html).group(1)
     )
     retry_parts = urlsplit(retry)
     assert retry_parts.path == "/score/store"
@@ -173,7 +173,7 @@ def test_new_rule_changed_to_ten_minutes_requires_confirmation():
 
 def test_timeout_kpi_rule_cards_have_scoring_note():
     source = _read("static/js/timeout.js")
-    assert "规则触发统计（同一消息先命中 10 分钟规则时记为重复触发），评分口径见超时评分" in source
+    assert "按单条规则统计触发次数，综合考核得分请参见超时评分" in source
     assert "rule-card-info" in source
     assert "displayOnly ? '' :" in source
 

@@ -460,9 +460,13 @@
     min-width: 100px;
 }
 
-.month-selector select:focus {
+.month-selector select:focus:not(:focus-visible) {
     outline: none;
     box-shadow: none;
+}
+.month-selector select:focus-visible {
+    outline: 2px solid var(--color-border-focus-ring, #3392ff);
+    outline-offset: 2px;
 }
 
 .filter-btn {
@@ -687,11 +691,17 @@
     min-width: 160px;
 }
 
-.timeout-filters :is(select, input[type="date"], input[type="text"], input[type="search"]):focus,
-#store-q:focus,
-#store-input:focus {
+.timeout-filters :is(select, input[type="date"], input[type="text"], input[type="search"]):focus:not(:focus-visible),
+#store-q:focus:not(:focus-visible),
+#store-input:focus:not(:focus-visible) {
     outline: none;
     box-shadow: none;
+}
+.timeout-filters :is(select, input[type="date"], input[type="text"], input[type="search"]):focus-visible,
+#store-q:focus-visible,
+#store-input:focus-visible {
+    outline: 2px solid var(--color-border-focus-ring, #3392ff);
+    outline-offset: 2px;
 }
 
 .grain-pills {
@@ -755,11 +765,12 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 12px 14px;
+    padding: 12px 0;
     margin-bottom: 16px;
-    background: var(--color-background-secondary-default, #f7f7f7);
-    border: 1px solid var(--color-separator-border);
-    border-radius: var(--radius-2xl);
+    background: transparent;
+    border-top: 1px solid var(--color-separator-border);
+    border-bottom: 1px solid var(--color-separator-border);
+    border-radius: 0;
 }
 
 .chart-kpi-group {
@@ -801,9 +812,13 @@
     transition: border-color .15s, background-color .15s, color .15s;
 }
 
-.chart-kpi-chip:focus {
+.chart-kpi-chip:focus:not(:focus-visible) {
     outline: none;
     box-shadow: none;
+}
+.chart-kpi-chip:focus-visible {
+    outline: 2px solid var(--color-border-focus-ring, #3392ff);
+    outline-offset: 2px;
 }
 
 @media (hover: hover) {
@@ -946,10 +961,35 @@
     padding: 18px 20px;
 }
 
+.timeout-totals .card h2,
+.timeout-totals .card h3,
 .timeout-totals .card h4,
+.rule-cards .card h2,
+.rule-cards .card h3,
 .rule-cards .card h4 {
     margin-bottom: 12px;
     padding-bottom: 8px;
+}
+
+.stat-block.store-block {
+    padding: 0;
+    overflow: hidden;
+}
+
+.stat-block.store-block > .table-head {
+    padding: 18px 24px 14px;
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--color-separator-border);
+}
+
+.stat-block.store-block > .store-table-wrapper {
+    margin-top: 0;
+    border: 0;
+    border-radius: 0;
+}
+
+.stat-block.store-block > .store-table-wrapper.ds-collapse {
+    padding: 8px 16px 16px;
 }
 
 .timeout-totals .sub-stat,

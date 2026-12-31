@@ -117,11 +117,11 @@ def test_theater_page_summary_stores_and_unassigned_groups(theater_env):
     assert back_qs["end"] == [END]
     assert 'data-ds-back-label="拉群覆盖"' in html
 
-    assert re.search(r'<h4>门店数</h4>\s*<div class="big-number">2</div>', html)
-    assert re.search(r'<h4>群总数</h4>\s*<div class="big-number">4</div>', html)
-    assert re.search(r'<h4>已拉机器人群数</h4>\s*<div class="big-number">2</div>', html)
+    assert re.search(r'<h2>门店数</h2>\s*<div class="big-number">2</div>', html)
+    assert re.search(r'<h2>群总数</h2>\s*<div class="big-number">4</div>', html)
+    assert re.search(r'<h2>已拉机器人群数</h2>\s*<div class="big-number">2</div>', html)
     assert "覆盖率 50.0%" in html
-    assert re.search(r'<h4>仅展示（不计 KPI）</h4>\s*<div class="big-number">1</div>', html)
+    assert re.search(r'<h2>仅展示（不计 KPI）</h2>\s*<div class="big-number">1</div>', html)
     assert "规则：10 分钟未回复预警" in html
 
     expected_kpi = sum(
@@ -133,12 +133,12 @@ def test_theater_page_summary_stores_and_unassigned_groups(theater_env):
     )
     assert expected_kpi == 2
     assert re.search(
-        r'<h4>计入 KPI 超时</h4>\s*<div class="big-number">' + str(expected_kpi) + r"</div>",
+        r'<h2>计入 KPI 超时</h2>\s*<div class="big-number">' + str(expected_kpi) + r"</div>",
         html,
     )
-    assert "评分口径，与提醒页不同" in html
+    assert "按考核评分口径统计" in html
     assert 'class="theater-kpi-info"' in html
-    assert "与超时提醒页的规则触发数不同" in html
+    assert "按门店超时评分口径汇总有效超时记录" in html
 
     # 主表、真正的 <th> 表头与按 KPI 倒序
     assert 'class="store-table theater-table" data-ds-primary' in html
@@ -186,7 +186,7 @@ def test_theater_unknown_and_bad_range(theater_env):
     unknown = client.get("/theater/火星战区", query_string={"start": START, "end": END})
     assert unknown.status_code == 404
     body = unknown.get_data(as_text=True)
-    assert "没有这个售后区域" in body or "未知售后区域" in body
+    assert "未找到该售后区域" in body or "未知售后区域" in body
     assert "返回拉群覆盖" in body
 
     bad = client.get(
@@ -194,9 +194,9 @@ def test_theater_unknown_and_bad_range(theater_env):
     )
     assert bad.status_code == 400
     error_html = bad.get_data(as_text=True)
-    assert "日期范围错误" in error_html
+    assert "查询周期无效" in error_html
     assert 'aria-label="主导航"' in error_html
-    assert "用默认日期重新打开" in error_html
+    assert "按默认周期重新打开" in error_html
     assert "返回拉群覆盖" in error_html
 
 
@@ -274,7 +274,7 @@ def test_theater_display_only_matches_timeout_rule_card(theater_env):
     assert page.status_code == 200
     html = page.get_data(as_text=True)
     match = re.search(
-        r"<h4>仅展示（不计 KPI）</h4>\s*<div class=\"big-number\">(\d+)</div>", html
+        r"<h2>仅展示（不计 KPI）</h2>\s*<div class=\"big-number\">(\d+)</div>", html
     )
     assert match
     theater_count = int(match.group(1))

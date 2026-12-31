@@ -50,7 +50,7 @@ class ScorePageTests(unittest.TestCase):
         html = page.get_data(as_text=True)
         self.assertIn("甲店", html)
         self.assertIn("未接入机器人", html)
-        self.assertIn("导出 CSV", html)
+        self.assertIn("导出表格", html)
         self.assertIn("导出 Excel", html)
 
         csv_resp = self.client.get("/api/score/export.csv?start=2026-07-01&end=2026-09-30")
@@ -66,7 +66,7 @@ class ScorePageTests(unittest.TestCase):
         body = detail.get_data(as_text=True)
         self.assertIn("刹车有异响", body)
         self.assertIn("寒暄", body)
-        self.assertIn("剔除", body)
+        self.assertIn("不计入考核", body)
 
     def test_region_and_store_filters_keep_range(self):
         page = self.client.get("/score?start=2026-07-01&end=2026-09-30&theater=华北战区&q=未接入&foo=keep")

@@ -102,8 +102,8 @@
         <div class="no-data">
             <div class="ant-empty">
                 <div class="ant-empty-image"><svg class="ai" aria-hidden="true"><use href="#i-inbox"/></svg></div>
-                <h2 class="ant-empty-title">没有这个群</h2>
-                <p class="ant-empty-desc">未找到该客户群记录，可能尚未同步或链接有误。</p>
+                <h2 class="ant-empty-title">未找到该客户群</h2>
+                <p class="ant-empty-desc">当前记录中未查询到该客户群，请核对链接或返回列表重新选择。</p>
                 <p><a class="store-link" href="/">返回拉群覆盖<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a></p>
             </div>
         </div>
@@ -176,7 +176,7 @@
                         <td><button type="button" class="sd-btn" data-ctx data-msg="{{ e.msg_id }}" data-at="{{ e.created_at }}" data-min="{{ e.minutes }}" aria-expanded="false">聊天上下文</button></td>
                     </tr>
                     {% else %}
-                    <tr><td colspan="4" class="cl-muted">当前区间没有计入 KPI 的超时</td></tr>
+                    <tr><td colspan="4" class="cl-muted">当前统计区间内无计入 KPI 的超时记录</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -194,7 +194,7 @@
                         <td><button type="button" class="sd-btn" data-ctx data-msg="{{ e.msg_id }}" data-at="{{ e.created_at }}" data-min="{{ e.minutes }}" aria-expanded="false">聊天上下文</button></td>
                     </tr>
                     {% else %}
-                    <tr><td colspan="4" class="cl-muted">当前区间没有仅展示的超时</td></tr>
+                    <tr><td colspan="4" class="cl-muted">当前统计区间内无仅展示的超时记录</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -209,11 +209,11 @@
                         <td>{{ e.created_at }}</td>
                         <td>{{ e.rule_name or '未知规则' }}{{ e.rule_name|kpi_tag }}</td>
                         <td class="cell-msg">{{ (e.content or '—')[:120] }}</td>
-                        <td><span class="ant-tag">{{ (e.reason|display_reason) or '—' }}</span></td>
+                        <td><span class="ant-tag">{{ ((e.reason|display_reason)|replace('复核剔除:', '非考核会话：')|replace('复核剔除', '非考核会话')) or '—' }}</span></td>
                         <td><button type="button" class="sd-btn" data-ctx data-msg="{{ e.msg_id }}" data-at="{{ e.created_at }}" data-min="{{ e.minutes }}" aria-expanded="false">聊天上下文</button></td>
                     </tr>
                     {% else %}
-                    <tr><td colspan="5" class="cl-muted">当前区间没有被剔除的超时</td></tr>
+                    <tr><td colspan="5" class="cl-muted">当前统计区间内无不计入考核的记录</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

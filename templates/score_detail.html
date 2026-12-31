@@ -48,20 +48,14 @@
             {{ picker(start, end) }}
             <button type="submit" class="filter-btn">查询</button>
         </form>
-        {% if detail and detail.store %}
-        {% if not detail.llm_available %}
-        <p class="score-note" id="llm-status" data-auto="0">复核未启用</p>
-        {% elif detail.llm_cached < detail.llm_pending %}
-        <p class="score-note" id="llm-status" data-auto="{{ '1' if detail.llm_job.status == 'running' else '0' }}" data-start="{{ start }}" data-end="{{ end }}" data-state="{{ detail.llm_job.status }}" data-since="{{ detail.llm_job.updated_at }}">{% if detail.llm_job.status == 'running' %}复核进行中，完成后将自动更新得分。{% else %}复核结果已计入{% endif %}</p>
-        {% else %}
-        <p class="score-note" id="llm-status" data-auto="0">复核结果已计入</p>
-        {% endif %}
+        {% if detail and detail.store and detail.llm_available and detail.llm_cached < detail.llm_pending and detail.llm_job and detail.llm_job.status == 'running' %}
+        <p class="score-note" id="llm-status" data-auto="1" data-start="{{ start }}" data-end="{{ end }}" data-state="running" data-since="{{ detail.llm_job.updated_at }}">评分统计更新中，完成后将自动刷新得分。</p>
         {% endif %}
 
         {% if not detail or not detail.store %}
         <div class="no-data">
-            <div class="ant-empty-title">没有这家店的评分</div>
-            <div class="ant-empty-desc">请从评分列表点进门店。当前区间 {{ start }} ~ {{ end }}。</div>
+            <div class="ant-empty-title">未找到该门店的评分记录</div>
+            <div class="ant-empty-desc">请从超时评分列表选择门店查看详情（当前统计区间：{{ start }} ~ {{ end }}）。</div>
         </div>
         {% else %}
         {% if detail.store.remark %}<p class="score-note">{{ detail.store.remark }}</p>{% endif %}
@@ -69,12 +63,12 @@
         <div class="month-selector timeout-filters list-filters" data-ds-filter-live>
             <div class="selector-group">
                 <label for="detail-q">搜索</label>
-                <input id="detail-q" type="search" placeholder="会话、规则或消息" autocomplete="off" value="{{ request.args.get('dq') or '' }}">
+                <input id="detail-q" type="search" placeholder="会话名称、规则或消息内容" autocomplete="off" value="{{ request.args.get('dq') or '' }}">
             </div>
         </div>
 
         <div class="stat-block store-block">
-            <div class="store-table-wrapper ds-collapse" data-ds-title="计入的超时">
+            <div class="store-table-wrapper ds-collapse" data-ds-title="计入考核的超时记录">
                 <table class="store-table">
                     <thead>
                         <tr><th data-card-title>触发时间</th><th>所在会话</th><th>规则</th><th class="col-nowrap">来源</th><th>超时消息</th><th>操作</th></tr>
@@ -90,7 +84,7 @@
                             <td>{% if ev.room_id %}<button type="button" class="sd-btn" data-sd-events="{{ {'room_id': ev.room_id, 'msg_id': ev.msg_id, 'rule_id': ev.rule_id, 'start': ev.created_at[:10], 'end': ev.created_at[:10], 'status': 'all'}|tojson|forceescape }}" data-sd-title="{{ ev.room_name }} · {{ ev.created_at[:10] }}">上下文 / 成员</button>{% endif %}</td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="6" style="text-align:center" class="cl-muted">这个时间范围内没有计入的超时</td></tr>
+                        <tr><td colspan="6" style="text-align:center" class="cl-muted">当前统计区间内无计入考核的超时记录</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -98,10 +92,10 @@
         </div>
 
         <div class="stat-block store-block">
-            <div class="store-table-wrapper ds-collapse" data-ds-title="剔除的超时">
+            <div class="store-table-wrapper ds-collapse" data-ds-title="不计入考核的记录">
                 <table class="store-table">
                     <thead>
-                        <tr><th data-card-title>触发时间</th><th>所在会话</th><th>规则</th><th>剔除原因</th><th class="col-nowrap">来源</th><th>超时消息</th><th>操作</th></tr>
+                        <tr><th data-card-title>触发时间</th><th>所在会话</th><th>规则</th><th>不计入说明</th><th class="col-nowrap">来源</th><th>超时消息</th><th>操作</th></tr>
                     </thead>
                     <tbody>
                         {% for ev in detail.excluded %}
@@ -109,13 +103,13 @@
                             <td>{{ ev.created_at }}</td>
                             <td>{% if ev.room_id %}<a class="sd-link" href="/group/{{ ev.room_id|urlencode }}?start={{ start|urlencode }}&amp;end={{ end|urlencode }}&amp;event={{ ev.msg_id|urlencode }}">{{ ev.room_name }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}{{ ev.room_name }}{% endif %}</td>
                             <td>{{ ev.rule_name or '—' }}</td>
-                            <td>{{ ev.reason|display_reason }}</td>
+                            <td>{{ (ev.reason|display_reason)|replace('复核剔除:', '非考核会话：')|replace('复核剔除', '非考核会话') }}</td>
                             <td class="col-nowrap">{% if ev.shared %}同城零售中心{% else %}本店{% endif %}</td>
                             <td class="msg-cell">{{ ev.message or '—' }}</td>
                             <td>{% if ev.room_id %}<button type="button" class="sd-btn" data-sd-events="{{ {'room_id': ev.room_id, 'msg_id': ev.msg_id, 'rule_id': ev.rule_id, 'start': ev.created_at[:10], 'end': ev.created_at[:10], 'status': 'all'}|tojson|forceescape }}" data-sd-title="{{ ev.room_name }} · {{ ev.created_at[:10] }}">上下文 / 成员</button>{% endif %}</td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="7" style="text-align:center" class="cl-muted">没有被剔除的超时</td></tr>
+                        <tr><td colspan="7" style="text-align:center" class="cl-muted">当前统计区间内无不计入考核的记录</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>

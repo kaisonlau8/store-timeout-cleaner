@@ -84,10 +84,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const r = payload.last_run;
         if (r) {
             $('last-run-block').hidden = false;
-            const card = (t, v, h) => '<div class="card"><h4>' + esc(t) + '</h4><div class="big-number" style="font-size:28px">' + esc(v) + '</div><div class="sub-stat">' + esc(h) + '</div></div>';
-            $('last-run').innerHTML = card('区间', r.days + ' 天', r.start + ' ~ ' + r.end) + card('规则命中', r.total, '含同一消息多规则') +
-                card('计入', r.valid, '有效超时消息') + card('规则过滤剔除', r.rule_excluded, '重复/话术/寒暄/@/连发') +
-                card('智能复核剔除', r.llm_excluded, '复核判定无需回复') + card('完成于', (r.finished_at || '').slice(5, 16), ({ cron: '定时更新', cli: '手动计算', restore: '手动计算' })[r.label] || r.label || '');
+            const card = (t, v, h) => '<div class="card"><h3>' + esc(t) + '</h3><div class="big-number" style="font-size:28px">' + esc(v) + '</div><div class="sub-stat">' + esc(h) + '</div></div>';
+            const excludedTotal = Number(r.rule_excluded || 0) + Number(r.llm_excluded || 0);
+            $('last-run').innerHTML = card('统计周期', r.days + ' 天', r.start + ' ~ ' + r.end) + card('触发总计', r.total, '全部规则累计触发') +
+                card('计入考核', r.valid, '纳入考核的有效超时') + card('不计入考核', excludedTotal, '非考核会话及重复提醒') +
+                card('更新时间', (r.finished_at || '').slice(5, 16), ({ cron: '定时更新', cli: '手动更新', restore: '手动更新' })[r.label] || '统计更新');
         }
         showJob(payload.job);
     }
@@ -122,7 +123,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     clearTimeout(polling); polling = null;
                     if (job.status === 'done') {
                         const r = job.result || {};
-                        FB.notification('success', '重算完成', r.start + ' ~ ' + r.end + '：计入 ' + r.valid + '，规则剔除 ' + r.rule_excluded + '，智能复核剔除 ' + r.llm_excluded);
+                        const excludedTotal = Number(r.rule_excluded || 0) + Number(r.llm_excluded || 0);
+                        FB.notification('success', '统计更新完成', r.start + ' ~ ' + r.end + '：计入考核 ' + (r.valid || 0) + ' 条，不计入考核 ' + excludedTotal + ' 条');
                     } else FB.notification('error', '重算失败', job.error || '');
                     load();
                     return;

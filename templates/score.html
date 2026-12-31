@@ -14,16 +14,23 @@
     {% from '_range_picker.html' import picker with context %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=15">
     <style>
-        .score-pill { display: inline-block; min-width: 3em; padding: 0 8px; border-radius: 4px; font-weight: 600; text-align: center; }
+        .score-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 3.4em; height: 24px; padding: 0 9px; border-radius: 6px; font-weight: 600; font-size: 12.5px; line-height: 1; text-align: center; }
         .score-100 { background: var(--color-status-lime-background); color: var(--color-status-lime-text); }
         .score-80 { background: var(--color-status-blue-background); color: var(--color-status-blue-text); }
         .score-60 { background: var(--color-status-yellow-background); color: var(--color-status-yellow-text); }
         .score-0 { background: var(--color-badge-neutral-background); color: var(--color-text-primary); }
         .score-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-        .score-notes { display: flex; flex-direction: column; gap: 6px; margin: 0 0 20px; }
+        .score-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0 0 20px; }
+        .score-kpi { background: var(--color-background-primary-default); border: 1px solid var(--color-border-button-default); border-radius: var(--radius-2xl); padding: 16px 20px; box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 4px; }
+        .score-kpi-label { font: var(--type-body-2); color: var(--color-text-secondary); }
+        .score-kpi-value { font-size: 26px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; color: var(--color-text-primary); }
+        .score-kpi-value.is-accent { color: var(--color-button-ghost-foreground); }
+        .score-kpi-sub { font: var(--type-caption-1); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+        .score-notes { display: flex; flex-direction: column; gap: 6px; margin: 0 0 16px; }
         .score-note { margin: 0; color: var(--color-text-secondary); font: var(--type-body-2); line-height: 1.65; }
         .store-table td.num, .store-table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .score-list { max-height: none; }
+        @media (max-width: 860px) { .score-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
     </style>
 </head>
 <body>
@@ -41,7 +48,7 @@
             </div>
             {% if not store_unbound and (can_export is not defined or can_export) %}
             <div class="ant-page-header-actions score-actions">
-                <a class="export-link" href="/api/score/export.csv?start={{ report.start }}&amp;end={{ report.end }}{% if report.theater %}&amp;theater={{ report.theater|urlencode }}{% endif %}{% if report.q %}&amp;q={{ report.q|urlencode }}{% endif %}"><svg class="ai" aria-hidden="true"><use href="#i-download"/></svg>导出 CSV</a>
+                <a class="export-link" href="/api/score/export.csv?start={{ report.start }}&amp;end={{ report.end }}{% if report.theater %}&amp;theater={{ report.theater|urlencode }}{% endif %}{% if report.q %}&amp;q={{ report.q|urlencode }}{% endif %}"><svg class="ai" aria-hidden="true"><use href="#i-download"/></svg>导出表格</a>
                 <a class="export-link" href="/api/score/export.xlsx?start={{ report.start }}&amp;end={{ report.end }}{% if report.theater %}&amp;theater={{ report.theater|urlencode }}{% endif %}{% if report.q %}&amp;q={{ report.q|urlencode }}{% endif %}"><svg class="ai" aria-hidden="true"><use href="#i-file-excel"/></svg>导出 Excel</a>
             </div>
             {% endif %}
@@ -90,28 +97,44 @@
             <button class="filter-btn" type="submit">查询</button>
         </form>
 
-        <div class="score-notes">
-        {% if not report.llm_available %}
-        <p class="score-note" id="llm-status" data-auto="0">复核未启用</p>
-        {% elif report.llm_cached < report.llm_pending %}
-        <p class="score-note ds-text-pretty" id="llm-status" data-auto="{{ '1' if report.llm_job.status == 'running' else '0' }}" data-start="{{ report.start }}" data-end="{{ report.end }}" data-state="{{ report.llm_job.status }}" data-since="{{ report.llm_job.updated_at }}">{% if report.llm_job.status == 'running' %}复核进行中，完成后将自动更新得分。{% else %}复核结果已计入{% endif %}</p>
-        {% else %}
-        <p class="score-note" id="llm-status" data-auto="0" data-start="{{ report.start }}" data-end="{{ report.end }}">复核结果已计入</p>
-        {% endif %}
+        {% set tier_100_count = report.stores | selectattr('score', 'ge', 100) | list | length %}
+        {% set tier_80_count = report.stores | selectattr('score', 'ge', 80) | selectattr('score', 'lt', 100) | list | length %}
+        <section class="score-kpis" aria-label="超时评分考核概览">
+            <div class="score-kpi">
+                <span class="score-kpi-label">参与考核门店</span>
+                <span class="score-kpi-value is-accent">{{ report.ranked }}</span>
+                <span class="score-kpi-sub">已接入提醒机器人门店</span>
+            </div>
+            <div class="score-kpi">
+                <span class="score-kpi-label">卓越档门店（100 分）</span>
+                <span class="score-kpi-value">{{ tier_100_count }}</span>
+                <span class="score-kpi-sub">超时率排名前 20%</span>
+            </div>
+            <div class="score-kpi">
+                <span class="score-kpi-label">达标档门店（80 分）</span>
+                <span class="score-kpi-value">{{ tier_80_count }}</span>
+                <span class="score-kpi-sub">超时率排名 20%–50%</span>
+            </div>
+            <div class="score-kpi">
+                <span class="score-kpi-label">未归属门店超时</span>
+                <span class="score-kpi-value">{{ report.unmatched }}</span>
+                <span class="score-kpi-sub">待确认归属客户群记录</span>
+            </div>
+        </section>
 
-        <p class="score-note ds-text-pretty">
-            超时率 = (有效超时 + {{ report.m }}×μ) / (机器人群数 + {{ report.m }}) × 100，
-            <span class="ds-nowrap">μ = 参与排名门店有效超时 / 机器人群 = {{ '%.3f'|format(report.mu_per_100) }} / 百群。</span>
-            按超时率从低到高，<span class="ds-nowrap">名次 ≤ 20% 为 100 分</span>，<span class="ds-nowrap">≤ 50% 为 80 分</span>，<span class="ds-nowrap">其余 60 分；</span><span class="ds-nowrap">同率并列取较高档。</span>
-            <span class="ds-nowrap">参与排名 {{ report.ranked }} 家。</span><span class="ds-nowrap">未归店超时 {{ report.unmatched }} 条。</span>
-        </p>
+        {% if (report.llm_available and report.llm_cached < report.llm_pending and report.llm_job and report.llm_job.status == 'running') or report.filtered %}
+        <div class="score-notes">
+        {% if report.llm_available and report.llm_cached < report.llm_pending and report.llm_job and report.llm_job.status == 'running' %}
+        <p class="score-note ds-text-pretty" id="llm-status" data-auto="1" data-start="{{ report.start }}" data-end="{{ report.end }}" data-state="running" data-since="{{ report.llm_job.updated_at }}">评分统计更新中，完成后将自动刷新得分。</p>
+        {% endif %}
         {% if report.filtered %}
-        <p class="score-note ds-text-pretty">当前筛选 {{ report.matched }} 家（售后区域 {{ report.theater or '全部' }}{% if report.segment %}，分群 {{ report.segment_name or report.segment }}{% endif %}{% if report.q %}，门店「{{ report.q }}」{% endif %}）。分档仍按全部参与排名门店计算。</p>
+        <p class="score-note ds-text-pretty">当前筛选共 {{ report.matched }} 家门店（售后区域：{{ report.theater or '全部' }}{% if report.segment %}，分群：{{ report.segment_name or report.segment }}{% endif %}{% if report.q %}，门店：「{{ report.q }}」{% endif %}），考核分档按全国参与考核门店统一评定。</p>
         {% endif %}
         </div>
+        {% endif %}
 
         <div class="stat-block store-block">
-            <div class="table-head"><h2>门店得分</h2></div>
+            <div class="table-head"><h2>门店得分明细</h2></div>
             <div class="store-table-wrapper score-list">
                 <table class="store-table score-table" data-ds-primary>
                     <thead>
@@ -120,11 +143,10 @@
                             <th>门店编码</th>
                             <th>售后区域</th>
                             <th class="num">机器人群数</th>
-                            <th class="num">原始超时</th>
+                            <th class="num">触发超时</th>
                             <th class="num">有效超时</th>
-                            <th class="num">复核剔除</th>
                             <th class="num">超时率</th>
-                            <th>分档</th>
+                            <th>考核分档</th>
                             <th class="num">得分</th>
                             <th>备注</th>
                         </tr>
@@ -139,14 +161,13 @@
                             <td class="num">{{ row.robot_group_count }}</td>
                             <td class="num">{{ row.raw }}</td>
                             <td class="num">{{ row.valid }}</td>
-                            <td class="num">{{ row.llm_excluded or 0 }}</td>
                             <td class="num">{% if row.kind in ['zero', 'avg'] or row.rate is none %}—{% else %}{{ '%.2f'|format(row.rate) }}{% endif %}</td>
                             <td class="col-nowrap">{{ row.tier or '—' }}</td>
                             <td class="num">{% if can_view_details is not defined or can_view_details %}<a href="{{ score_detail_url }}" title="查看超时评分明细" style="text-decoration:none"><span class="score-pill {% if row.score >= 100 %}score-100{% elif row.score >= 80 %}score-80{% elif row.score >= 60 %}score-60{% else %}score-0{% endif %}">{{ '%.2f'|format(row.score) }}</span></a>{% else %}<span class="score-pill {% if row.score >= 100 %}score-100{% elif row.score >= 80 %}score-80{% elif row.score >= 60 %}score-60{% else %}score-0{% endif %}">{{ '%.2f'|format(row.score) }}</span>{% endif %}</td>
                             <td>{{ row.remark or '—' }}</td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="11" style="text-align:center" class="cl-muted">{% if report.filtered %}当前筛选没有门店{% else %}暂无门店评分数据{% endif %}</td></tr>
+                        <tr><td colspan="10" style="text-align:center" class="cl-muted">{% if report.filtered %}当前筛选条件下暂无匹配门店{% else %}暂无门店评分数据{% endif %}</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>

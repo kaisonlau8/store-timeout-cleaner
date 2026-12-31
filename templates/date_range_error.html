@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-    <title>日期范围错误 · 企业微信管理</title>
+    <title>查询周期无效 · 企业微信管理</title>
     <link rel="icon" href="{{ url_for('static', filename='brand/favicon.ico') }}" sizes="any">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='brand/icon-16.png') }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='brand/icon-32.png') }}">
@@ -17,17 +17,17 @@
     <header class="ant-header"><div class="in">
         <a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='brand/logo-blue.png') }}" srcset="{{ url_for('static', filename='brand/logo-blue@2x.png') }} 2x" alt="猛士" height="28">企业微信管理</a>
         {% include '_nav.html' %}
-        <span class="cl-meta">日期范围错误</span>
+        <span class="cl-meta">查询周期校验</span>
     </div></header>
     <div class="container">
         <header class="ant-page-header">
             <div class="ant-page-header-heading">
-                <h1>日期范围错误</h1>
+                <h1>查询周期无效</h1>
             </div>
         </header>
-        <div class="ant-alert ant-alert-error" role="alert">{{ error }}。请修改链接中的日期，或使用下方按钮重新打开。</div>
+        <div class="ant-alert ant-alert-error" role="alert">{{ error }}。请调整查询起止日期，或使用下方默认统计周期重新打开。</div>
         <div class="ant-page-header-actions" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
-            <a class="ant-btn ant-btn-primary" href="{{ retry_href }}">用默认日期重新打开</a>
+            <a class="ant-btn ant-btn-primary" href="{{ retry_href }}">按默认周期重新打开</a>
             <a class="ant-btn" href="/">返回拉群覆盖</a>
         </div>
     </div>

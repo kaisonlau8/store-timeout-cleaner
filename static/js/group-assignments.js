@@ -430,8 +430,8 @@
                     impResult.innerHTML =
                         '<div><strong>导入完成</strong>：共处理 ' + (r.rows_imported || 0) + ' 条有效记录</div>' +
                         '<div>新增群车架号关联：<strong>' + (r.groups_newly_linked_vin || 0) + '</strong> 个（共更新 ' + (r.groups_vin_updated || 0) + ' 个）</div>' +
-                        '<div>新增客户用户群关联：<strong>' + (r.owners_newly_linked_group || 0) + '</strong> 人</div>' +
-                        '<div>新增客户企微关联：<strong>' + (r.owners_newly_linked_ewid || 0) + '</strong> 人</div>';
+                        '<div>新增客户群关联：<strong>' + (r.owners_newly_linked_group || 0) + '</strong> 人</div>' +
+                        '<div>新增客户企业微信关联：<strong>' + (r.owners_newly_linked_ewid || 0) + '</strong> 人</div>';
                     impResult.hidden = false;
                 }
                 if (impSubmit) impSubmit.hidden = true;

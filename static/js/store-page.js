@@ -37,7 +37,7 @@
                 if (!button) return;
                 var remaining = Math.max(0, rows.length - shown);
                 button.hidden = remaining === 0;
-                button.textContent = '显示更多（剩 ' + remaining + '）';
+                button.textContent = '加载更多（剩余 ' + remaining + ' 条）';
             }
             if (button && button.getAttribute('data-bound') !== '1') {
                 button.setAttribute('data-bound', '1');

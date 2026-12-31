@@ -180,7 +180,7 @@
                                 </div>
                             </td>
                             <td class="ga-wrap">
-                                {{ g.raw_store or '（空）' }}
+                                {{ g.raw_store or '未登记' }}
                                 {% if g.owner_dept %}<div class="ga-sub">{{ g.owner_dept }}</div>{% endif %}
                             </td>
                             <td class="ga-wrap">
@@ -223,7 +223,7 @@
                                     {% endif %}
                                     {% if g.series %}<div class="ga-sub">{{ g.series|join(' / ') }}</div>{% endif %}
                                 {% else %}
-                                    <span class="ga-sub ga-sub-flat">无车辆关联</span>
+                                    <span class="ga-sub ga-sub-flat">暂未关联车辆</span>
                                 {% endif %}
                             </td>
                             <td class="ga-wrap">
@@ -290,11 +290,11 @@
         <div class="ga-modal" role="dialog" aria-modal="true" aria-labelledby="ga-import-title">
             <div class="ga-modal-head">
                 <h2 id="ga-import-title">导入订单群关联</h2>
-                <button type="button" class="ga-modal-close" id="ga-import-close-btn" aria-label="关闭"><svg class="ai" aria-hidden="true"><use href="#i-close"/></svg></button>
+                <button type="button" class="ga-modal-close ds-close" id="ga-import-close-btn" aria-label="关闭"><svg class="ai" aria-hidden="true"><use href="#i-close"/></svg></button>
             </div>
             <form id="ga-import-form" class="ga-modal-body">
                 <div class="ga-field">
-                    <label for="ga-import-file">选择关联数据文件（支持 .xlsx / .csv）</label>
+                    <label for="ga-import-file">选择关联数据表格（支持 Excel 工作簿与通用表格文件）</label>
                     <input id="ga-import-file" name="file" type="file" accept=".xlsx,.xlsm,.csv" class="ant-input ga-file-input" required>
                 </div>
                 <div id="ga-import-result" class="ga-import-result" hidden></div>

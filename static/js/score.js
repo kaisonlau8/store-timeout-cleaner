@@ -19,7 +19,7 @@
   document.addEventListener('submit', stop, true);
   function later(delay) {
     if (stopped || attempts >= 120 || errors >= 3) {
-      box.textContent = '复核进度查询已暂停，后台将自动更新得分。';
+      box.textContent = '统计进度查询已暂停，完成后将自动刷新得分。';
       return;
     }
     timer = setTimeout(poll, delay);
@@ -34,7 +34,7 @@
         if (!data || stopped) return;
         errors = 0;
         if (data.status === "running") {
-          box.textContent = "复核进行中（" + (data.done || 0) + "/" + (data.total || 0) + "）";
+          box.textContent = "评分统计更新中（" + (data.done || 0) + "/" + (data.total || 0) + "）";
           later(1500);
           return;
         }

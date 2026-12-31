@@ -193,7 +193,7 @@ class CoveragePageTests(unittest.TestCase):
 
         empty = self.client.get("/?theater=华东战区&q=未接入")
         empty_html = empty.get_data(as_text=True)
-        self.assertIn("当前筛选没有门店", self._table(empty_html, "national-all"))
+        self.assertIn("当前筛选条件下暂无匹配门店", self._table(empty_html, "national-all"))
 
         exported = self.client.get("/api/export-all?theater=华北战区")
         self.assertEqual(exported.status_code, 200)

@@ -53,8 +53,8 @@
         <div class="no-data">
             <div class="ant-empty">
                 <div class="ant-empty-image"><svg class="ai" aria-hidden="true"><use href="#i-inbox"/></svg></div>
-                <h2 class="ant-empty-title">没有这个售后区域</h2>
-                <p class="ant-empty-desc">客户群和评分数据里都没有「{{ theater }}」这个售后区域，可能是名称有误或尚未同步。</p>
+                <h2 class="ant-empty-title">未找到该售后区域</h2>
+                <p class="ant-empty-desc">当前客户群与考核评分记录中未查询到「{{ theater }}」，请核对区域名称后重试。</p>
                 <p><a class="store-link" href="{{ back_href }}">返回拉群覆盖<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a></p>
             </div>
         </div>
@@ -66,25 +66,25 @@
 
         <div class="summary-cards theater-summary">
             <div class="card">
-                <h4>门店数</h4>
+                <h2>门店数</h2>
                 <div class="big-number">{{ summary.store_count }}</div>
             </div>
             <div class="card">
-                <h4>群总数</h4>
+                <h2>群总数</h2>
                 <div class="big-number">{{ summary.group_count }}</div>
             </div>
             <div class="card">
-                <h4>已拉机器人群数</h4>
+                <h2>已拉机器人群数</h2>
                 <div class="big-number">{{ summary.robot_count }}</div>
                 <div class="sub-stat">覆盖率 {{ summary.coverage }}</div>
             </div>
             <div class="card theater-kpi-card">
-                <h4>计入 KPI 超时</h4>
+                <h2>计入 KPI 超时</h2>
                 <div class="big-number">{{ summary.kpi_counted }}</div>
-                <div class="sub-stat ds-text-pretty">评分口径，与提醒页不同&#8288;<span class="theater-kpi-info" role="img" aria-label="超时评分口径：先去掉仅展示规则再判重，含门店合并；与超时提醒页的规则触发数不同" title="超时评分口径：先去掉仅展示规则再判重，含门店合并；与超时提醒页的规则触发数不同"><svg class="ai" aria-hidden="true"><use href="#i-info-circle"/></svg></span></div>
+                <div class="sub-stat ds-text-pretty">按考核评分口径统计&#8288;<span class="theater-kpi-info" role="img" aria-label="按门店超时评分口径汇总有效超时记录" title="按门店超时评分口径汇总有效超时记录"><svg class="ai" aria-hidden="true"><use href="#i-info-circle"/></svg></span></div>
             </div>
             <div class="card">
-                <h4>仅展示（不计 KPI）</h4>
+                <h2>仅展示（不计 KPI）</h2>
                 {% if summary.display_only_state == 'error' %}
                 <div class="big-number">—</div>
                 <div class="sub-stat">暂不可用{% if summary.display_only_rules %} · 规则：{{ summary.display_only_rules|join('、') }}{% endif %}</div>
@@ -142,10 +142,10 @@
                     {% for row in unassigned %}
                     <tr>
                         <td data-card-title>{% if row.room_id %}<a class="store-link" href="/group/{{ row.room_id|urlencode }}?start={{ start|urlencode }}&amp;end={{ end|urlencode }}">{{ row.group_name or '未命名客户群' }}<svg class="ai" aria-hidden="true"><use href="#i-right"/></svg></a>{% else %}{{ row.group_name or '未命名客户群' }}{% endif %}</td>
-                        <td>{% if row.in_robot %}<span class="ant-tag ant-tag-success">已拉机器人</span>{% else %}<span class="ant-tag">未拉</span>{% endif %}</td>
+                        <td>{% if row.in_robot %}<span class="ant-tag ant-tag-success">已拉机器人</span>{% else %}<span class="ant-tag">未拉机器人</span>{% endif %}</td>
                     </tr>
                     {% else %}
-                    <tr><td colspan="2" class="cl-muted">该售后区域没有未归店群</td></tr>
+                    <tr><td colspan="2" class="cl-muted">该售后区域暂无未归属门店的客户群</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

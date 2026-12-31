@@ -45,9 +45,9 @@ window.stcKpiTag = function (name) {
     }
     function loading() { bodyEl.innerHTML = '<div class="ds-skeleton-block" style="height:16px;margin:12px 0;width:60%"></div><div class="ds-skeleton-block" style="height:16px;margin:12px 0"></div><div class="ds-skeleton-block" style="height:16px;margin:12px 0;width:82%"></div>'; }
     function errorText(status) {
-        if (status === 400) return '参数无效，无法查询';
-        if (status === 403) return '没有权限查看';
-        if (status === 404) return '没有找到对应记录';
+        if (status === 400) return '请求参数无效，无法完成查询';
+        if (status === 403) return '当前账号无查看权限';
+        if (status === 404) return '未查询到对应记录';
         if (status === 0 || status >= 500) return '服务暂时不可用，请稍后重试';
         return '请求失败，请稍后重试';
     }
@@ -64,7 +64,7 @@ window.stcKpiTag = function (name) {
     function qs(o) { return Object.keys(o).filter(function (k) { return o[k] !== '' && o[k] != null; }).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(o[k]); }).join('&'); }
 
     function cleanReason(reason) {
-        return String(reason || '').trim().replace(/^LLM\u590d\u6838\u5254\u9664/, '复核剔除');
+        return String(reason || '').trim().replace(/^LLM\u590d\u6838\u5254\u9664/, '非考核会话').replace(/^\u590d\u6838\u5254\u9664/, '非考核会话');
     }
     function excludeTag(reason) {
         if (reason === '重复触发(同一消息)') return '<span class="sd-tag">同一消息另有规则命中</span>';
@@ -87,7 +87,7 @@ window.stcKpiTag = function (name) {
             '<div class="sd-ctx" hidden></div></li>';
     }
     function statusLabel(status) {
-        return status === 'excluded' ? '已剔除 ' : (status === 'all' ? '共 ' : '计入 ');
+        return status === 'excluded' ? '不计入考核 ' : (status === 'all' ? '共 ' : '计入考核 ');
     }
     function events(params, title) {
         var state = { offset: 0, items: [] };
@@ -102,9 +102,9 @@ window.stcKpiTag = function (name) {
             getJSON('/api/timeout/events?' + qs(p)).then(function (j) {
                 state.items = state.items.concat(j.events || []); state.offset = state.items.length;
                 if (!state.items.length) { bodyEl.innerHTML = '<div class="sd-empty">当前条件下暂无超时记录</div>'; return; }
-                bodyEl.innerHTML = '<p class="sd-sub">' + label + j.total + ' 条，按时间倒序。点群名打开群详情，点「查看聊天上下文」看前后消息。</p><ul class="sd-list">' +
+                bodyEl.innerHTML = '<p class="sd-sub">' + label + j.total + ' 条记录（按时间倒序排列）。点击群名称可查看群详情，点击「查看聊天上下文」可调阅前后会话。</p><ul class="sd-list">' +
                     state.items.map(eventItem).join('') + '</ul>' +
-                    (state.items.length < j.total ? '<div class="sd-more"><button type="button" class="sd-btn" data-act="more">加载更多（剩 ' + (j.total - state.items.length) + '）</button></div>' : '');
+                    (state.items.length < j.total ? '<div class="sd-more"><button type="button" class="sd-btn" data-act="more">加载更多（剩余 ' + (j.total - state.items.length) + ' 条）</button></div>' : '');
                 bodyEl._more = page;
             }).catch(function (e) { bodyEl.innerHTML = '<div class="sd-err">' + esc(e.message) + '</div>'; });
         }
@@ -139,7 +139,7 @@ window.stcKpiTag = function (name) {
             box.dataset.done = '1';
             var msgs = j.messages || [];
             if (!msgs.length) { box.innerHTML = '<div class="sd-empty">该时间段（' + esc((j.window || []).join(' ~ ')) + '）内暂无聊天消息</div>'; return; }
-            box.innerHTML = '<p class="sd-sub">' + esc((j.window || []).join(' ~ ')) + (j.exact ? '；橙色为触发超时的客户消息' : '；橙色为超时前最后一条客户消息（推算）') + '</p>' + msgs.map(function (m) {
+            box.innerHTML = '<p class="sd-sub">' + esc((j.window || []).join(' ~ ')) + '；橙色标记为触发超时的客户消息</p>' + msgs.map(function (m) {
                 return '<div class="sd-msg role-' + esc(m.role) + (m.trigger ? ' trigger' : '') + '"><span class="who">' + esc(m.sender) + '</span><span class="when">' + esc(m.time.slice(11)) + '</span><div class="txt">' + esc(m.text) + '</div></div>';
             }).join('');
         }).catch(function (e) { box.innerHTML = '<div class="sd-err">' + esc(e.message) + '</div>'; });

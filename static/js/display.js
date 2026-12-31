@@ -93,7 +93,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 '<td>' + row.group_count + '</td>' +
                 '<td>' + row.robot_group_count + '</td></tr>'
             ).join('')
-            : '<tr><td colspan="5" style="text-align:center" class="cl-muted">当前筛选没有门店</td></tr>';
+            : '<tr><td colspan="5" style="text-align:center" class="cl-muted">当前筛选条件下暂无匹配门店</td></tr>';
         return (
             '<div class="store-table-wrapper">' +
                 '<table class="store-table">' +
@@ -156,7 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (!data) {
                 titleEl.textContent = key + ' 暂无数据';
-                gridEl.innerHTML = '<p style="color:#999;text-align:center;padding:40px;">该月份暂无数据</p>';
+                gridEl.innerHTML = '<p style="color:var(--color-text-secondary);text-align:center;padding:40px;">该月份暂无统计数据</p>';
                 return;
             }
 
@@ -181,7 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     '</details>' +
                 '</div>' +
                 '<div class="stat-block">' +
-                    '<h3>拉机器人群</h3>' +
+                    '<h3>已拉超时提醒机器人</h3>' +
                     '<div class="big-number">' + robotGroups + '</div>' +
                     '<div class="sub-stat">涉及 <strong>' + robotRows.length + '</strong> 家门店</div>' +
                     '<details class="store-details">' +

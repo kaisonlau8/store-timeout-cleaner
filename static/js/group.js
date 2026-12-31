@@ -101,14 +101,14 @@
             });
             fetch(url, { credentials: 'same-origin' }).then(function (response) {
                 return response.json().catch(function () { return {}; }).then(function (data) {
-                    if (!response.ok) throw new Error((data && data.error) || '暂时取不到聊天记录，请稍后重试');
+                    if (!response.ok) throw new Error((data && data.error) || '暂无法获取会话记录，请稍后重试');
                     return data;
                 });
             }).then(function (data) {
                 td.innerHTML = contextHtml(data);
             }).catch(function (error) {
                 td.innerHTML = '<div class="group-context-box"><div class="sd-err">' +
-                    esc(error.message || '暂时取不到聊天记录，请稍后重试') + '</div></div>';
+                    esc(error.message || '暂无法获取会话记录，请稍后重试') + '</div></div>';
             });
         }
 

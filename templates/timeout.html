@@ -101,7 +101,7 @@
         <div class="stat-block store-block">
             <div class="table-head">
                 <h2>门店明细</h2>
-                {% if can_export is not defined or can_export %}<a class="export-link" id="export-link" data-antd-export data-loading-text="导出中" href="/api/timeout/export"><svg class="ai" aria-hidden="true"><use href="#i-download"/></svg><span data-btn-label>导出 CSV</span></a>{% endif %}
+                {% if can_export is not defined or can_export %}<a class="export-link" id="export-link" data-antd-export data-loading-text="导出中" href="/api/timeout/export"><svg class="ai" aria-hidden="true"><use href="#i-download"/></svg><span data-btn-label>导出门店明细</span></a>{% endif %}
             </div>
             <div class="store-table-wrapper timeout-table-wrap">
                 <table class="store-table timeout-table" id="store-table" data-ds-primary>

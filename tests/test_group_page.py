@@ -300,7 +300,7 @@ def test_group_page_renders_counts_links_and_empty_state(group_client):
     empty = client.get(f"/group/{ROOM_EMPTY}?start=2026-08-01&end=2026-08-01")
     assert empty.status_code == 200
     empty_html = empty.get_data(as_text=True)
-    assert "当前区间没有计入 KPI 的超时" in empty_html
+    assert "当前统计区间内无计入 KPI 的超时记录" in empty_html
     assert "最近一次超时" in empty_html and ">—<" in empty_html
 
 
@@ -323,8 +323,9 @@ def test_group_page_hides_raw_room_id_for_unnamed_group_and_cleans_review_reason
     assert "<h1>未命名客户群</h1>" in html
     assert f"<h1>{ROOM_EMPTY}</h1>" not in html
     assert "群 ID：" not in html
-    assert "复核剔除: 闲聊" in html
+    assert "非考核会话： 闲聊" in html or "非考核会话：闲聊" in html
     assert "LLM复核" not in html
+    assert "复核剔除" not in html
 
 
 def test_group_page_formats_create_time_and_keeps_unparseable_value(group_client):
@@ -359,11 +360,11 @@ def test_group_page_404_and_400(group_client):
     client, _, _ = group_client
     malformed = client.get("/group/abc")
     assert malformed.status_code == 404
-    assert "没有这个群" in malformed.get_data(as_text=True)
+    assert "未找到该客户群" in malformed.get_data(as_text=True)
     missing = client.get("/group/missing-room?start=2026-08-01&end=2026-08-01")
     assert missing.status_code == 404
     missing_html = missing.get_data(as_text=True)
-    assert "没有这个群" in missing_html
+    assert "未找到该客户群" in missing_html
     assert "返回拉群覆盖" in missing_html
     assert 'data-ds-back="/"' in missing_html
     reversed_range = client.get(f"/group/{ROOM}?start=2026-08-02&end=2026-08-01")
@@ -482,7 +483,7 @@ def test_store_group_pager_assets_and_script():
     assert "js/store-page.js" in html
     source = _read("static/js/store-page.js")
     assert "data-group-pager" in source
-    assert "显示更多（剩 " in source
+    assert "加载更多（剩余 " in source
     assert "shown + size" in source
 
 
