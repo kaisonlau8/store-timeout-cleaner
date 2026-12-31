@@ -134,7 +134,7 @@ document.addEventListener('DOMContentLoaded', () => {
             polling = null;
             if (pollStopped || pollErrors >= 3 || pollAttempts >= 120) {
                 pollStopped = true;
-                FB.message('warning', '进度查询已暂停，请稍后手动刷新');
+                FB.message('warning', '进度查询已暂停，后台仍在自动计算中');
                 return;
             }
             poll();
@@ -228,7 +228,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function submit(body, key) {
         const res = await api('/api/admin/rules' + (key ? '/' + encodeURIComponent(key) : ''), body);
         notifyRulesChanged();
-        FB.message('success', res.started ? '已保存，正在从 ' + res.recompute_from + ' 起重算' : '已保存；已有重算在进行，完成后请再点「全部重算」');
+        FB.message('success', res.started ? '已保存，正在从 ' + res.recompute_from + ' 起重算' : '已保存，系统将在当前任务结束后自动完成重算');
         await load();
         if (res.job) showJob(res.job);
     }
@@ -258,7 +258,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const btn = $('rule-save');
             FB.setButtonLoading(btn, true);
             try { await submit(body, editing && editing.rule_key); closeModal(); }
-            catch (e) { $('rule-error').hidden = false; $('rule-error').textContent = e.message; FB.message('error', e.message); }
+            catch (e) { FB.message('error', e.message); }
             finally { FB.setButtonLoading(btn, false); }
         } finally {
             submitInFlight = false;
@@ -383,16 +383,6 @@ document.addEventListener('DOMContentLoaded', () => {
         else if ($('toggle-confirm') && !$('toggle-confirm').hidden) closeToggleConfirm();
         else if ($('kpi-confirm') && !$('kpi-confirm').hidden) finishKpiConfirm(false);
         else if ($('rule-modal') && !$('rule-modal').hidden) closeModal();
-    });
-    if ($('btn-recompute')) $('btn-recompute').addEventListener('click', async () => {
-        const btn = $('btn-recompute');
-        FB.setButtonLoading(btn, true);
-        try {
-            const r = await api('/api/admin/recompute', {});
-            FB.message(r.started ? 'info' : 'warning', r.started ? '已开始全部重算' : '已有重算在进行');
-            showJob(r.job);
-        } catch (e) { FB.message('error', e.message); }
-        finally { FB.setButtonLoading(btn, false); }
     });
     load();
 });

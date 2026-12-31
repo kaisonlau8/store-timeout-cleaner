@@ -46,6 +46,10 @@
   }
 
   function message(type, content, duration) {
+    if (window.MheroFeedback && typeof window.MheroFeedback.toast === "function") {
+      var opts = duration == null ? undefined : { duration: duration };
+      return window.MheroFeedback.toast(content == null ? "" : String(content), type, opts);
+    }
     var kind = ICONS[type] ? type : "info";
     var holder = ensureHolder("ant-message-holder", "ant-message");
     var notice = document.createElement("div");

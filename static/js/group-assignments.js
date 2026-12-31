@@ -5,6 +5,10 @@
     var FB = window.AntdFeedback;
 
     function toast(kind, msg) {
+        if (window.MheroFeedback && typeof window.MheroFeedback.toast === 'function') {
+            window.MheroFeedback.toast(msg, kind);
+            return;
+        }
         if (FB && typeof FB.message === 'function') FB.message(kind, msg);
     }
 

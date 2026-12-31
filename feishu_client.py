@@ -53,7 +53,7 @@ def _heroclaw():
     return None
 
 
-def send_chat_text(chat_id, text, *, title=None, action_url="", action_label="", event_type=""):
+def send_chat_text(chat_id, text, *, title=None, action_url="", action_label="", event_type="", buttons=None):
     if not chat_id or not chat_id.strip():
         raise ValueError("缺少飞书 chat_id")
     hc = _heroclaw()
@@ -65,22 +65,31 @@ def send_chat_text(chat_id, text, *, title=None, action_url="", action_label="",
             event_type=str(event_type or ""),
             action_url=str(action_url or ""),
             action_label=str(action_label or ""),
+            buttons=buttons,
         )
         if not resp.get("ok"):
             raise RuntimeError(resp.get("error") or "飞书群消息推送失败")
         return {"message_id": resp.get("external_id") or resp.get("message_id") or ""}
     body_text = str(text or "")
-    url = str(action_url or "").strip()
-    label = str(action_label or "").strip() or "前往查看"
-    if url and url not in body_text:
-        body_text = f"{body_text.rstrip()}\n{label}：{url}" if body_text.strip() else f"{label}：{url}"
+    if buttons:
+        try:
+            from mhero_auth.heroclaw import format_buttons_fallback_text
+
+            body_text = format_buttons_fallback_text("", body_text, buttons)
+        except Exception:
+            pass
+    else:
+        url = str(action_url or "").strip()
+        label = str(action_label or "").strip() or "前往查看"
+        if url and url not in body_text:
+            body_text = f"{body_text.rstrip()}\n{label}：{url}" if body_text.strip() else f"{label}：{url}"
     return _post("/im/v1/messages?receive_id_type=chat_id", {
         "receive_id": chat_id.strip(), "msg_type": "text",
         "content": json.dumps({"text": body_text}, ensure_ascii=False),
     }, _tenant_token()).get("data") or {}
 
 
-def send_chat_card(chat_id, card, *, title=None, action_url="", action_label="", event_type=""):
+def send_chat_card(chat_id, card, *, title=None, action_url="", action_label="", event_type="", buttons=None):
     """发送 interactive 消息卡片（msg_type=interactive）。card 为卡片 JSON 对象。"""
     if not chat_id or not chat_id.strip():
         raise ValueError("缺少飞书 chat_id")
@@ -100,18 +109,19 @@ def send_chat_card(chat_id, card, *, title=None, action_url="", action_label="",
             event_type=str(event_type or ""),
             action_url=str(action_url or ""),
             action_label=str(action_label or ""),
+            buttons=buttons,
         )
         if not resp.get("ok"):
             raise RuntimeError(resp.get("error") or "飞书群卡片推送失败")
         return {"message_id": resp.get("external_id") or resp.get("message_id") or ""}
     card_to_send = card
     url = str(action_url or "").strip()
-    if url:
+    if buttons or url:
         try:
             from mhero_auth.heroclaw import ensure_card_action_button
 
             card_to_send = ensure_card_action_button(
-                card, url, str(action_label or "").strip() or "前往查看"
+                card, url, str(action_label or "").strip() or "前往查看", buttons=buttons
             )
         except Exception:
             card_to_send = card

@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=15">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=4">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/group-assignments.css') }}?v=3">
 </head>
 <body>
@@ -45,7 +45,7 @@
         {% else %}
 
         {% if error_msg %}
-        <div class="ant-alert ant-alert-error ant-mb-4" role="alert">
+        <div class="ant-alert ant-alert-error ant-alert-toast-auto" data-ds-toast-auto role="alert">
             <div class="ant-alert-content">{{ error_msg }}</div>
         </div>
         {% endif %}
@@ -301,7 +301,7 @@
                 <div class="ga-modal-foot">
                     <button type="button" class="ant-btn" id="ga-import-cancel-btn">取消</button>
                     <button type="submit" class="ant-btn ant-btn-primary" id="ga-import-submit-btn"><span data-btn-label>开始导入并关联</span></button>
-                    <button type="button" class="ant-btn ant-btn-primary" id="ga-import-done-btn" hidden>完成并刷新</button>
+                    <button type="button" class="ant-btn ant-btn-primary" id="ga-import-done-btn" hidden>完成</button>
                 </div>
             </form>
         </div>
@@ -311,8 +311,8 @@
     {% endif %}
 
     {% include '_footer.html' %}
-    <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=2"></script>
-    <script src="{{ url_for('static', filename='js/group-assignments.js') }}?v=2"></script>
+    <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='js/group-assignments.js') }}?v=3"></script>
     <script>{{ ds_cards()|safe }}</script>
 </body>
 </html>

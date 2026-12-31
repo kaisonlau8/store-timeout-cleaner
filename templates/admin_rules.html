@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=15">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=4">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-rules.css') }}?v=10">
 </head>
 <body>
@@ -26,7 +26,6 @@
             </div>
             {% if can_edit_rules is not defined or can_edit_rules %}
             <div class="ant-page-header-actions rules-actions">
-                <button type="button" class="ant-btn" id="btn-recompute"><svg class="ai" aria-hidden="true"><use href="#i-reload"/></svg><span data-btn-label>全部重算</span></button>
                 <button type="button" class="ant-btn ant-btn-primary" id="btn-new"><svg class="ai" aria-hidden="true"><use href="#i-plus"/></svg><span data-btn-label>新建规则</span></button>
             </div>
             {% endif %}
@@ -124,8 +123,8 @@
     </div>
     {% endif %}
     {% include '_footer.html' %}
-    <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=2"></script>
-    <script src="{{ url_for('static', filename='js/admin-rules.js') }}?v=13"></script>
+    <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='js/admin-rules.js') }}?v=14"></script>
     <script>{{ ds_cards()|safe }}</script>
 </body>
 </html>

@@ -19,7 +19,7 @@
   document.addEventListener('submit', stop, true);
   function later(delay) {
     if (stopped || attempts >= 120 || errors >= 3) {
-      box.textContent = '复核进度查询已暂停，请稍后手动刷新。';
+      box.textContent = '复核进度查询已暂停，后台将自动更新得分。';
       return;
     }
     timer = setTimeout(poll, delay);

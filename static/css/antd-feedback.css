@@ -163,31 +163,35 @@
 
 .ant-message {
   position: fixed;
-  top: 8px;
-  left: 0;
-  right: 0;
-  z-index: 1010;
+  top: 16px;
+  right: 24px;
+  left: auto;
+  z-index: var(--ant-z-message, 1120);
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: min(440px, calc(100vw - 32px));
   pointer-events: none;
 }
 
 .ant-message-notice {
-  padding: 8px;
-  text-align: center;
+  padding: 0;
+  text-align: left;
   animation: antMessageIn .2s ease;
 }
 
 .ant-message-notice-content {
-  display: inline-block;
-  padding: 9px 12px;
-  pointer-events: all;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  pointer-events: auto;
 }
 
 .ant-message-custom-content {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   font: var(--type-body);
   color: var(--color-text-primary);

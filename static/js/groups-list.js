@@ -269,9 +269,14 @@
             } catch (error) {
                 if (tableWrap) tableWrap.hidden = true;
                 if (emptyBox) emptyBox.hidden = true;
-                if (errorBox) {
+                var errText = (error && error.message) || '群列表加载失败，请稍后重试';
+                if (window.MheroFeedback && typeof window.MheroFeedback.toast === 'function') {
+                    window.MheroFeedback.toast(errText, 'error');
+                } else if (window.AntdFeedback && typeof window.AntdFeedback.message === 'function') {
+                    window.AntdFeedback.message('error', errText);
+                } else if (errorBox) {
                     errorBox.hidden = false;
-                    errorBox.textContent = error.message || '群列表加载失败，请稍后重试';
+                    errorBox.textContent = errText;
                 }
                 if (pageInfo) pageInfo.textContent = '第 — / — 页 · 共 0 个群';
             } finally {

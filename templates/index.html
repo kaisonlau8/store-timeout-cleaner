@@ -11,7 +11,7 @@
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=15">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=4">
 </head>
 <body>
     {{ ds_sprite()|safe }}
@@ -275,7 +275,7 @@
         window.CAN_VIEW_DETAILS = {{ 'true' if (can_view_details is not defined or can_view_details) else 'false' }};
     </script>
     {% endif %}
-    <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=2"></script>
+    <script src="{{ url_for('static', filename='js/antd-feedback.js') }}?v=3"></script>
     <script src="{{ url_for('static', filename='js/display.js') }}?v=10"></script>
     <script>{{ ds_cards()|safe }}</script>
 </body>

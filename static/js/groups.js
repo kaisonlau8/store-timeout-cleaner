@@ -182,9 +182,24 @@ document.addEventListener('DOMContentLoaded', () => {
         renderUnmatchedTable(data);
     }
 
+    function showToastError(msg) {
+        if (typeof window !== 'undefined' && window.MheroFeedback && typeof window.MheroFeedback.toast === 'function') {
+            window.MheroFeedback.toast(msg, 'error');
+            return;
+        }
+        if (typeof window !== 'undefined' && window.AntdFeedback && typeof window.AntdFeedback.message === 'function') {
+            window.AntdFeedback.message('error', msg);
+            return;
+        }
+        if (errorBox) {
+            errorBox.hidden = false;
+            errorBox.textContent = msg;
+        }
+    }
+
     async function query() {
         const q = currentQuery();
-        errorBox.hidden = true;
+        if (errorBox) errorBox.hidden = true;
         queryBtn.disabled = true;
         try {
             const res = await fetch('/api/groups/keyword?' + requestParams(q));
@@ -192,16 +207,14 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!res.ok) {
                 resultBox.hidden = true;
                 emptyBox.hidden = true;
-                errorBox.hidden = false;
-                errorBox.textContent = data.error || '查询失败';
+                showToastError(data.error || '查询失败');
                 return;
             }
             writeUrl(q);
             exportBtn.href = '/api/groups/keyword/export?' + requestParams(q);
             render(data);
         } catch (err) {
-            errorBox.hidden = false;
-            errorBox.textContent = '查询失败，请稍后重试';
+            showToastError('查询失败，请稍后重试');
         } finally {
             queryBtn.disabled = false;
         }

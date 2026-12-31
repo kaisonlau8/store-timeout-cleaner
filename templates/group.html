@@ -13,7 +13,7 @@
     <meta name="theme-color" content="#ffffff">
     <style>{{ ds_css()|safe }}</style>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=15">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=3">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/antd-feedback.css') }}?v=4">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/stc-detail.css') }}?v=7">
     <style>
         .summary-cards.group-metrics .value { font-size: 26px; }
@@ -171,7 +171,7 @@
                     {% for e in groups.kpi_counted %}
                     <tr data-msg="{{ e.msg_id }}">
                         <td>{{ e.created_at }}</td>
-                        <td>{{ e.rule_name or '—' }}{{ e.rule_name|kpi_tag }}</td>
+                        <td>{{ e.rule_name or '未知规则' }}{{ e.rule_name|kpi_tag }}</td>
                         <td class="cell-msg">{{ (e.content or '—')[:120] }}</td>
                         <td><button type="button" class="sd-btn" data-ctx data-msg="{{ e.msg_id }}" data-at="{{ e.created_at }}" data-min="{{ e.minutes }}" aria-expanded="false">聊天上下文</button></td>
                     </tr>
@@ -189,7 +189,7 @@
                     {% for e in groups.display_only %}
                     <tr data-msg="{{ e.msg_id }}">
                         <td>{{ e.created_at }}</td>
-                        <td>{{ e.rule_name or '—' }}{{ e.rule_name|kpi_tag }}</td>
+                        <td>{{ e.rule_name or '未知规则' }}{{ e.rule_name|kpi_tag }}</td>
                         <td class="cell-msg">{{ (e.content or '—')[:120] }}</td>
                         <td><button type="button" class="sd-btn" data-ctx data-msg="{{ e.msg_id }}" data-at="{{ e.created_at }}" data-min="{{ e.minutes }}" aria-expanded="false">聊天上下文</button></td>
                     </tr>
@@ -207,7 +207,7 @@
                     {% for e in groups.kpi_excluded %}
                     <tr data-msg="{{ e.msg_id }}">
                         <td>{{ e.created_at }}</td>
-                        <td>{{ e.rule_name or '—' }}{{ e.rule_name|kpi_tag }}</td>
+                        <td>{{ e.rule_name or '未知规则' }}{{ e.rule_name|kpi_tag }}</td>
                         <td class="cell-msg">{{ (e.content or '—')[:120] }}</td>
                         <td><span class="ant-tag">{{ (e.reason|display_reason) or '—' }}</span></td>
                         <td><button type="button" class="sd-btn" data-ctx data-msg="{{ e.msg_id }}" data-at="{{ e.created_at }}" data-min="{{ e.minutes }}" aria-expanded="false">聊天上下文</button></td>

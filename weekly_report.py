@@ -376,6 +376,90 @@ def build_coverage_home_url(*, theater: str = "", store: str = "") -> str:
     return f"{base}?{urlencode(params)}" if params else base
 
 
+def build_store_detail_url(store_code: str = "", *, store_name: str = "") -> str:
+    """构造单店详情页公网链接（优先 /timeout/stores/<store_code>，缺失编码时回退 /timeout/store/<store_name>）。"""
+    from urllib.parse import quote as _url_quote
+
+    code = str(store_code or "").strip().upper()
+    sname = str(store_name or "").strip()
+    if not code and sname:
+        try:
+            import groups_client
+
+            code = str(groups_client.resolve_store_code(sname) or "").strip().upper()
+        except Exception:
+            code = ""
+    if code:
+        return f"{public_base_url()}/timeout/stores/{_url_quote(code, safe='')}"
+    if sname:
+        return f"{public_base_url()}/timeout/store/{_url_quote(sname, safe='')}"
+    return build_coverage_home_url()
+
+
+def build_store_alert_buttons(store_code: str = "", *, store_name: str = "") -> list[dict[str, str]]:
+    """单店超时/跟进提醒卡片结构化按钮：[查看本店详情](primary) + [查看超时统计](default)。"""
+    return [
+        {
+            "label": "查看本店详情",
+            "url": build_store_detail_url(store_code, store_name=store_name),
+            "type": "primary",
+        },
+        {
+            "label": "查看超时统计",
+            "url": build_timeout_stats_url(),
+            "type": "default",
+        },
+    ]
+
+
+def build_weekly_summary_buttons(*, download_url: str = "") -> list[dict[str, str]]:
+    """区域/汇总周报提醒卡片结构化按钮：[查看超时统计](primary) + [前往企业微信管理](default)（可选附带下载明细）。"""
+    btns = [
+        {
+            "label": "查看超时统计",
+            "url": build_timeout_stats_url(),
+            "type": "primary",
+        },
+        {
+            "label": "前往企业微信管理",
+            "url": build_coverage_home_url(),
+            "type": "default",
+        },
+    ]
+    dl = str(download_url or "").strip()
+    if dl:
+        btns.append({"label": "下载明细", "url": dl, "type": "default"})
+    return btns
+
+
+def _make_buttons_client(buttons: list[dict[str, str]]):
+    """返回为 dispatch_rule_to_recipients 自动附加结构化 buttons 与多按钮卡片动作区的 HeroClawClient 包装。"""
+    from mhero_auth.heroclaw import HeroClawClient, build_card_action_blocks, normalize_card_buttons
+
+    norm_btns = normalize_card_buttons(buttons)
+
+    class _CleanerButtonsHeroClawClient(HeroClawClient):
+        def send(self, **kwargs):
+            eff_buttons = kwargs.get("buttons") or norm_btns
+            if eff_buttons:
+                kwargs["buttons"] = eff_buttons
+                card = kwargs.get("card")
+                if isinstance(card, dict) and isinstance(card.get("elements"), list):
+                    patched = {**card, "elements": list(card["elements"])}
+                    elems = [e for e in patched["elements"] if not (isinstance(e, dict) and e.get("tag") == "action")]
+                    blocks = build_card_action_blocks(eff_buttons, max_per_row=3)
+                    if elems and isinstance(elems[-1], dict) and elems[-1].get("tag") == "note":
+                        for b in reversed(blocks):
+                            elems.insert(len(elems) - 1, b)
+                    else:
+                        elems.extend(blocks)
+                    patched["elements"] = elems
+                    kwargs["card"] = patched
+            return super().send(**kwargs)
+
+    return _CleanerButtonsHeroClawClient("cleaner")
+
+
 def _resolve_weekly_download_url(link_base: str, filename: str) -> str:
     """构造单期周报明细下载公网链接，优先使用统一网关 MHERO_PUBLIC_BASE_URL 并避免旧 41box 域名与相对路径。"""
     fname = str(filename or "").strip().lstrip("/")
@@ -411,52 +495,54 @@ def _is_group_assign_rule(rule) -> bool:
     return False
 
 
-def _invoke_chat_sender(fn, chat_id, payload, *, action_url="", action_label="", event_type=""):
+def _invoke_chat_sender(fn, chat_id, payload, *, action_url="", action_label="", event_type="", buttons=None):
     try:
         params = inspect.signature(fn).parameters
-        accepts_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()) or {
+        has_varkw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+        accepts_kw = has_varkw or {
             "action_url",
             "action_label",
             "event_type",
         }.issubset(params.keys())
+        accepts_buttons = has_varkw or "buttons" in params
     except (TypeError, ValueError):
         accepts_kw = False
+        accepts_buttons = False
     if accepts_kw:
+        extra = {"buttons": buttons} if (accepts_buttons and buttons is not None) else {}
         return fn(
             chat_id,
             payload,
             action_url=action_url,
             action_label=action_label,
             event_type=event_type,
+            **extra,
         )
     return fn(chat_id, payload)
 
 
 def build_weekly_card(brief, download_url, *, title=None, page_url=None, page_label=WEEKLY_REPORT_ACTION_LABEL):
-    """飞书 interactive 卡片：正文 +「下载明细」与「查看拉群周报」跳转按钮（需登录的 URL）。"""
+    """飞书 interactive 卡片：正文 +「查看超时统计」「前往企业微信管理」「下载明细」交互按钮。"""
     if not download_url or not str(download_url).strip():
         raise ValueError("缺少明细下载 URL")
     title = title or "拉群覆盖周报"
     dl_url = str(download_url).strip()
-    resolved_page_url = build_weekly_reports_url() if page_url is None else str(page_url or "").strip()
-    resolved_page_label = str(page_label or "").strip() or WEEKLY_REPORT_ACTION_LABEL
+    btns = build_weekly_summary_buttons(download_url=dl_url)
     actions = [
         {
             "tag": "button",
-            "text": {"tag": "plain_text", "content": "下载明细"},
-            "type": "primary",
-            "url": dl_url,
+            "text": {"tag": "plain_text", "content": b["label"]},
+            "type": b["type"],
+            "url": b["url"],
+            "multi_url": {
+                "url": b["url"],
+                "pc_url": b["url"],
+                "android_url": b["url"],
+                "ios_url": b["url"],
+            },
         }
+        for b in btns
     ]
-    if resolved_page_url and resolved_page_url != dl_url:
-        actions.append(
-            {
-                "tag": "button",
-                "text": {"tag": "plain_text", "content": resolved_page_label},
-                "type": "default",
-                "url": resolved_page_url,
-            }
-        )
     return {
         "config": {"wide_screen_mode": True},
         "header": {
@@ -471,6 +557,10 @@ def build_weekly_card(brief, download_url, *, title=None, page_url=None, page_la
             {
                 "tag": "action",
                 "actions": actions,
+            },
+            {
+                "tag": "note",
+                "elements": [{"tag": "plain_text", "content": "猛士售后智能管理 · HeroClaw"}],
             },
         ],
     }
@@ -632,6 +722,7 @@ def _load_contacts_recipients(contacts_path=None, *, national_path=None) -> dict
     from national_recipients import NationalRecipientStore
 
     by_store: dict[str, list[dict]] = {}
+    store_codes: dict[str, str] = {}
     all_recipients: list[dict] = []
     seen_all: set[tuple[str, str]] = set()
     national_recipients: list[dict] = []
@@ -671,12 +762,12 @@ def _load_contacts_recipients(contacts_path=None, *, national_path=None) -> dict
             if default_p.is_file():
                 path = default_p
     if path is None:
-        return {"by_store": by_store, "all": all_recipients, "national": national_recipients}
+        return {"by_store": by_store, "store_codes": store_codes, "all": all_recipients, "national": national_recipients}
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except Exception:
         logger.warning("读取联络人导出文件失败，跳过目录接收人解析")
-        return {"by_store": by_store, "all": all_recipients, "national": national_recipients}
+        return {"by_store": by_store, "store_codes": store_codes, "all": all_recipients, "national": national_recipients}
 
     for s in payload.get("stores") or []:
         if not isinstance(s, dict):
@@ -684,7 +775,10 @@ def _load_contacts_recipients(contacts_path=None, *, national_path=None) -> dict
         if str(s.get("status") or "active").lower() == "retired":
             continue
         sname = str(s.get("name") or "").strip()
+        scode = str(s.get("code") or "").strip().upper()
         skey = _norm_store_key(sname)
+        if skey and scode:
+            store_codes[skey] = scode
         region = _canon_theater(s.get("region"))
         store_recs: list[dict] = []
 
@@ -718,7 +812,7 @@ def _load_contacts_recipients(contacts_path=None, *, national_path=None) -> dict
         _add("supervisor", s.get("supervisor"))
         if skey and store_recs:
             by_store[skey] = store_recs
-    return {"by_store": by_store, "all": all_recipients, "national": national_recipients}
+    return {"by_store": by_store, "store_codes": store_codes, "all": all_recipients, "national": national_recipients}
 
 
 def _build_weekly_context(report: dict) -> dict[str, str]:
@@ -790,24 +884,29 @@ def dispatch_alert_rules(report, *, notify_store, download_url="", contacts_path
                 )
                 if not has_direct:
                     continue
+                skey = _norm_store_key(sname)
+                scode = str((contacts.get("store_codes") or {}).get(skey) or "").strip().upper()
+                store_url = build_store_detail_url(scode, store_name=sname)
+                store_buttons = build_store_alert_buttons(scode, store_name=sname)
                 ctx = {
                     **base_ctx,
+                    "门店编码": scode,
                     "门店名称": sname,
                     "区域": st["theater"],
                     "本周新增群数": str(st["new_total"]),
                     "未配机器人群数": str(st["no_robot"]),
                     "群名称": st["sample_group"],
                 }
-                coverage_url = build_coverage_home_url(theater=st["theater"], store=sname)
                 try:
                     res = dispatch_rule_to_recipients(
                         notify_store,
                         rule,
                         recipients=recs,
                         context=ctx,
-                        origin_url=coverage_url,
-                        action_url=coverage_url,
-                        action_label=COVERAGE_HOME_ACTION_LABEL,
+                        client=_make_buttons_client(store_buttons),
+                        origin_url=store_url,
+                        action_url=store_url,
+                        action_label="查看本店详情",
                         event_type="new_group_no_robot",
                         biz_key=f"cleaner-no-robot-{week}-{sname}",
                         dry_run=dry_run,
@@ -827,7 +926,8 @@ def dispatch_alert_rules(report, *, notify_store, download_url="", contacts_path
                 valid = int(st.get("valid") or 0)
                 if not sname or valid < threshold:
                     continue
-                recs = list(contacts["by_store"].get(_norm_store_key(sname), []))
+                skey = _norm_store_key(sname)
+                recs = list(contacts["by_store"].get(skey, []))
                 if not rule_roles or "national" in rule_roles:
                     recs.extend(contacts.get("national") or [])
                 has_direct = bool(recs) or bool(rule.get("custom_recipients")) or (
@@ -836,27 +936,26 @@ def dispatch_alert_rules(report, *, notify_store, download_url="", contacts_path
                 if not has_direct:
                     continue
                 theater_name = _canon_theater(st.get("theater"))
+                scode = str((contacts.get("store_codes") or {}).get(skey) or "").strip().upper()
+                store_url = build_store_detail_url(scode, store_name=sname)
+                store_buttons = build_store_alert_buttons(scode, store_name=sname)
                 ctx = {
                     **base_ctx,
+                    "门店编码": scode,
                     "门店名称": sname,
                     "区域": theater_name,
                     "有效超时次数": str(valid),
                 }
-                timeout_url = build_timeout_stats_url(
-                    theater=theater_name,
-                    store=sname,
-                    start=week,
-                    end=week_end,
-                )
                 try:
                     res = dispatch_rule_to_recipients(
                         notify_store,
                         rule,
                         recipients=recs,
                         context=ctx,
-                        origin_url=timeout_url,
-                        action_url=timeout_url,
-                        action_label=TIMEOUT_STATS_ACTION_LABEL,
+                        client=_make_buttons_client(store_buttons),
+                        origin_url=store_url,
+                        action_url=store_url,
+                        action_label="查看本店详情",
                         event_type="store_timeout_threshold",
                         biz_key=f"cleaner-timeout-{week}-{sname}",
                         dry_run=dry_run,
@@ -997,6 +1096,8 @@ def run_weekly_report(week_start=None, *, dry_run=None, force=False, state_path=
                 except Exception:
                     heroclaw_context = None
 
+                weekly_group_buttons = build_weekly_summary_buttons(download_url=download_url)
+
                 def _send_group():
                     if msg_format == "text":
                         return _invoke_chat_sender(
@@ -1006,6 +1107,7 @@ def run_weekly_report(week_start=None, *, dry_run=None, force=False, state_path=
                             action_url=weekly_page_url,
                             action_label=WEEKLY_REPORT_ACTION_LABEL,
                             event_type="weekly_coverage_report",
+                            buttons=weekly_group_buttons,
                         )
                     return _invoke_chat_sender(
                         send_chat_card,
@@ -1014,6 +1116,7 @@ def run_weekly_report(week_start=None, *, dry_run=None, force=False, state_path=
                         action_url=weekly_page_url,
                         action_label=WEEKLY_REPORT_ACTION_LABEL,
                         event_type="weekly_coverage_report",
+                        buttons=weekly_group_buttons,
                     )
 
                 if heroclaw_context is not None:
@@ -1042,11 +1145,13 @@ def run_weekly_report(week_start=None, *, dry_run=None, force=False, state_path=
                         has_people = bool(notify_rule.get("custom_recipients")) or bool(dir_recipients)
                         if has_people:
                             rule_without_group = {**notify_rule, "group_target": ""}
+                            weekly_person_buttons = build_weekly_summary_buttons()
                             dispatch_rule_to_recipients(
                                 notify_store,
                                 rule_without_group,
                                 recipients=dir_recipients,
                                 context=weekly_ctx,
+                                client=_make_buttons_client(weekly_person_buttons),
                                 origin_url=weekly_page_url,
                                 action_url=weekly_page_url,
                                 action_label=WEEKLY_REPORT_ACTION_LABEL,

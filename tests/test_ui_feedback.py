@@ -97,5 +97,37 @@ class FeedbackSurfaceTests(unittest.TestCase):
                 self.assertNotIn(token, text, f"{path.name} leaked {token!r}")
 
 
+    def test_stage2_rename_no_manual_refresh_and_floating_feedback(self):
+        """全局更名猛士售后智能管理、零手动刷新/全部重算 UI 按钮、接入 MheroFeedback 浮层提示。"""
+        self.assertIn("猛士售后智能管理", read("README.md"))
+        self.assertNotIn("猛士服务运营", read("README.md"))
+        footer = read("templates/_footer.html")
+        self.assertIn("猛士售后智能管理", footer)
+        self.assertNotIn("猛士服务运营", footer)
+        self.assertIn("ds_feedback()", footer)
+
+        rules_html = read("templates/admin_rules.html")
+        self.assertNotIn('id="btn-recompute"', rules_html)
+        self.assertNotIn("全部重算", rules_html)
+        rules_js = read("static/js/admin-rules.js")
+        self.assertNotIn("btn-recompute", rules_js)
+        self.assertNotIn("手动刷新", rules_js)
+        self.assertNotIn("全部重算", rules_js)
+
+        ga_html = read("templates/group_assignments.html")
+        self.assertNotIn("完成并刷新", ga_html)
+        self.assertIn("ant-alert-toast-auto", ga_html)
+        self.assertIn("MheroFeedback.toast", read("static/js/antd-feedback.js"))
+        self.assertIn("MheroFeedback.toast", read("static/js/groups.js"))
+        self.assertIn("MheroFeedback.toast", read("static/js/groups-list.js"))
+        self.assertNotIn("手动刷新", read("static/js/score.js"))
+
+        for path in sorted((ROOT / "templates").glob("*.html")):
+            html = path.read_text(encoding="utf-8")
+            self.assertNotIn("猛士服务运营", html, path.name)
+            for forbidden_btn in ("全部重算", "手动同步", "立即同步", "手动刷新"):
+                self.assertNotIn(forbidden_btn, html, f"{path.name} still contains {forbidden_btn}")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -802,6 +802,10 @@ _NR_JS = """
     });
   }
   function toast(kind, msg) {
+    if (window.MheroFeedback && typeof window.MheroFeedback.toast === 'function') {
+      window.MheroFeedback.toast(msg, kind);
+      return;
+    }
     if (window.AntdFeedback && window.AntdFeedback.message) {
       window.AntdFeedback.message(kind, msg);
     }

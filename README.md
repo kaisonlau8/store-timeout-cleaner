@@ -2,7 +2,7 @@
 
 从企微 SCRM 生产 OpenAPI 拉取客户群，统计「已拉超时提醒机器人」覆盖；超时提醒次数来自管家后台导出的「回复超时记录」Excel。
 
-> 归属猛士服务运营工具集。总文档地图与依赖关系见 [m-hero](https://github.com/kaisonlau8/m-hero)。接口说明见 [scrm-api](https://github.com/kaisonlau8/scrm-api)。
+> 归属猛士售后智能管理工具集。总文档地图与依赖关系见 [m-hero](https://github.com/kaisonlau8/m-hero)。接口说明见 [scrm-api](https://github.com/kaisonlau8/scrm-api)。
 
 ## 入口
 
